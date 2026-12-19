@@ -14,16 +14,21 @@ const KS='icu-cfg',KC='icu-cache2';
 const GOALS={d10:'2027-02-19',dmb:'2027-06-25'}; // shortcut: estimated race dates, set the real ones once known
 
 // ---------- intervals.icu (key stays in this phone's storage) ----------
-async function api(path,c,opt={}){
- const r=await fetch('https://intervals.icu/api/v1/athlete/'+encodeURIComponent(c.id)+path,{...opt,headers:{Authorization:'Basic '+btoa('API_KEY:'+c.key),...(opt.body?{'Content-Type':'application/json'}:{})}});
+const api=(path,c,opt)=>req('/athlete/'+encodeURIComponent(c.id)+path,c,opt);
+async function req(path,c,opt={}){
+ const r=await fetch('https://intervals.icu/api/v1'+path,{...opt,headers:{Authorization:'Basic '+btoa('API_KEY:'+c.key),...(opt.body?{'Content-Type':'application/json'}:{})}});
  if(!r.ok)throw new Error(r.status===401?'Clé refusée par intervals.icu : vérifie qu\'elle est collée en entier, sans espace.':r.status===403||r.status===404?'ID athlète inconnu (format i123456).':'intervals.icu a répondu '+r.status);
  return r.status===204?null:r.json();
 }
-const mapAct=x=>({id:x.id,d:x.start_date_local,type:x.type,name:x.name,km:r1((x.distance||0)/1000,2),min:r1((x.moving_time||0)/60),load:x.icu_training_load,hr:r1(x.average_heartrate,0),dplus:r1(x.total_elevation_gain,0),laps:x.icu_lap_count,iv:x.interval_summary,note:x.description});
+const mapAct=x=>({reps:x.reps,id:x.id,d:x.start_date_local,type:x.type,name:x.name,km:r1((x.distance||0)/1000,2),min:r1((x.moving_time||0)/60),load:x.icu_training_load,hr:r1(x.average_heartrate,0),dplus:r1(x.total_elevation_gain,0),laps:x.icu_lap_count,iv:x.interval_summary,note:x.description});
 const mapEv=x=>({id:x.id,d:x.start_date_local,cat:x.category,type:x.type,name:x.name,desc:x.description,min:x.moving_time?Math.round(x.moving_time/60):null});
 async function load(c){
  const from=addDays(todayISO,-41),q='?oldest='+from+'&newest='+todayISO;
  const [w,a,e,pc]=await Promise.all([api('/wellness'+q,c),api('/activities'+q,c),api('/events?oldest='+from+'&newest='+addDays(todayISO,120),c),api('/pace-curves.json?type=Run&curves=90d',c).catch(()=>null)]);
+ // interval sessions: their average pace hides the reps, so fetch each rep's pace
+ const recent=a.filter(x=>x.type==='Run'&&x.icu_lap_count>=5&&x.start_date_local>=addDays(todayISO,-28));
+ await Promise.all(recent.map(async x=>{try{const iv=await req('/activity/'+encodeURIComponent(x.id)+'/intervals',c);
+  x.reps=(iv.icu_intervals||[]).filter(i=>i.type==='WORK'&&i.distance>=100&&i.moving_time>=20&&i.moving_time<=900).slice(0,20).map(i=>{const s=Math.round(i.moving_time/i.distance*1000);return Math.round(i.distance)+'m@'+Math.floor(s/60)+':'+pad(s%60)+'/km'+(i.average_heartrate?' '+Math.round(i.average_heartrate)+'bpm':'')})}catch(e){}}));
  const best={};if(pc&&pc.list&&pc.list[0]){const l=pc.list[0];l.distance.forEach((d,i)=>{const k=Math.round(d);if([400,1000,2000,3000,5000,10000].includes(k))best[k]=l.values[i]})}
  return{pulled:new Date().toISOString(),best,from,
   wellness:w.map(x=>({d:x.id,hrv:x.hrv,rhr:x.restingHR,sleepH:x.sleepSecs?r1(x.sleepSecs/3600):null,sleepScore:x.sleepScore,ctl:r1(x.ctl),atl:r1(x.atl)})),
@@ -149,9 +154,10 @@ function ctx(){
  'Matériel UNIQUEMENT : 2 haltères de 12 kg, un kettlebell, des élastiques, une barre de traction. Charges légères : séries proches de l\'échec, tempo lent, unilatéral.\n'+
  'Règles : jamais deux séances intenses de suite ; HRV sous la normale, FC repos au-dessus ou sommeil < 6 h → facile ou repos ; Legs jamais la veille d\'un fractionné ; 80 % du volume en facile. Sois honnête si l\'objectif est trop ambitieux. Douleur qui dure → kiné.\n'+
  'Montre : Garmin Forerunner 255. FC seuil 183, FC max 202.\n'+
+ 'IMPORTANT : l\'allure moyenne d\'une séance de fractionné inclut échauffement et récupérations, elle ne dit rien de mon niveau. Juge mon niveau sur les répétitions (reps : distance@allure) et les meilleurs efforts.\n'+
  'Aujourd\'hui : '+todayISO+'. Normale HRV '+Math.round(S.h?S.h.m:0)+' ± '+Math.round(S.h?S.h.sd:0)+' ms, FC repos moyenne '+Math.round(S.r?S.r.m:0)+'.\n'+
  'Récupération 14 j (JSON) : '+JSON.stringify(W.slice(-14))+'\n'+
- 'Séances 4 semaines (JSON ; gym = muscu, iv = blocs détectés) : '+JSON.stringify(A.map(a=>({d:a.d.slice(0,10),k:label(a),km:a.km||undefined,min:a.min,hr:a.hr||undefined,dplus:a.dplus||undefined,iv:a.iv||undefined,note:a.note||undefined})))+'\n'+
+ 'Séances 4 semaines (JSON ; gym = muscu, iv = blocs détectés) : '+JSON.stringify(A.map(a=>({d:a.d.slice(0,10),k:label(a),km:a.km||undefined,min:a.min,hr:a.hr||undefined,dplus:a.dplus||undefined,iv:a.iv||undefined,reps:a.reps||undefined,note:a.note||undefined})))+'\n'+
  'Prévu 7 j (JSON) : '+JSON.stringify(P.map(e=>({d:e.d.slice(0,10),n:e.name,desc:e.desc})))+'\n'+
  'Meilleurs efforts course 90 j (secondes) : '+JSON.stringify(D?D.best:{})+'\n';
 }

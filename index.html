@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src https://intervals.icu; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="apple-touch-icon" href="icon-180.png">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Training">
 <meta name="theme-color" content="#0b4f5c">
@@ -176,8 +176,8 @@ button:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline
   <h2>Réglages</h2>
   <p class="muted" id="setupMsg">Ta clé intervals.icu reste sur ce téléphone : l'app l'envoie seulement à intervals.icu.</p>
   <form id="cfg" autocomplete="off">
-    <label>ID athlète intervals.icu<br><input id="aid" inputmode="text" placeholder="i123456" required></label>
-    <label>Clé API intervals.icu<br><input id="akey" type="password" autocomplete="off" required></label>
+    <label>ID athlète intervals.icu<br><input id="aid" placeholder="i123456" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
+    <label>Clé API intervals.icu<br><input id="akey" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
     <button type="submit">Enregistrer et charger</button>
     <button type="button" class="danger" id="wipe">Effacer la clé et les données de ce téléphone</button>
   </form>

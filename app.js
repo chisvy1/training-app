@@ -11,7 +11,7 @@ const pace=(min,km)=>{const s=Math.round(min*60/km);return Math.floor(s/60)+':'+
 const KS='icu-cfg',KC='icu-cache';
 const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-async function api(path,c){const r=await fetch('https://intervals.icu/api/v1/athlete/'+encodeURIComponent(c.id)+path,{headers:{Authorization:'Basic '+btoa('API_KEY:'+c.key)}});if(!r.ok)throw new Error(r.status===401||r.status===403?'Clé refusée par intervals.icu':'intervals.icu a répondu '+r.status);return r.json()}
+async function api(path,c){const r=await fetch('https://intervals.icu/api/v1/athlete/'+encodeURIComponent(c.id)+path,{headers:{Authorization:'Basic '+btoa('API_KEY:'+c.key)}});if(!r.ok)throw new Error(r.status===401?'Clé refusée par intervals.icu : vérifie qu\'elle est collée en entier, sans espace.':r.status===403||r.status===404?'ID athlète inconnu (format i123456).':'intervals.icu a répondu '+r.status);return r.json()}
 const r1=(x,n=1)=>x==null?null:Math.round(x*10**n)/10**n;
 async function load(c){
  const o=new Date(today);o.setDate(o.getDate()-41);const q='?oldest='+localISO(o)+'&newest='+todayISO;
@@ -135,7 +135,7 @@ $('askPlan').onclick=()=>handoff(ctx()+'\nPropose LA séance du jour (course : f
 $('ask').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;handoff(ctx()+'\nMa question : '+q,$('askMsg'))});
 
 // --- settings ---
-$('cfg').addEventListener('submit',async e=>{e.preventDefault();const c={id:$('aid').value.trim(),key:$('akey').value.trim()};$('setupMsg').textContent='Connexion…';
+$('cfg').addEventListener('submit',async e=>{e.preventDefault();const c={id:$('aid').value.replace(/\s/g,'').toLowerCase(),key:$('akey').value.replace(/\s/g,'')};$('setupMsg').textContent='Connexion…';
  try{const D=await load(c);put(KS,c);put(KC,D);$('akey').value='';render(D);scrollTo(0,0)}catch(err){$('setupMsg').textContent=err.message}});
 $('wipe').onclick=()=>{['icu-cfg','icu-cache',PK].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});location.reload()};
 

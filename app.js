@@ -22,7 +22,7 @@ async function req(path,c,opt={}){
  if(!r.ok){const e=new Error(r.status===401?'Clé refusée par intervals.icu : vérifie qu\'elle est collée en entier, sans espace.':(r.status===403||r.status===404)&&path.startsWith('/athlete/')?'ID athlète inconnu (format i123456).':'intervals.icu a répondu '+r.status);e.status=r.status;throw e}
  return r.status===204?null:r.json();
 }
-const mapAct=x=>({lthr:x.lthr,hrmax:x.athlete_max_hr,reps:x.reps,tz:x.icu_hr_zone_times,int:x.icu_intensity,trimp:x.trimp,cad:x.average_cadence,id:x.id,d:x.start_date_local,type:x.type,name:x.name,km:r1((x.distance||0)/1000,2),min:r1((x.moving_time||0)/60),load:x.icu_training_load,hr:r1(x.average_heartrate,0),dplus:r1(x.total_elevation_gain,0),laps:x.icu_lap_count,iv:x.interval_summary,note:x.description});
+const mapAct=x=>({mhr:x.max_heartrate,cal:x.calories,dneg:x.total_elevation_loss,dec:x.decoupling,ef:x.icu_efficiency_factor,stride:x.average_stride,zones:x.icu_hr_zones,elapsed:x.elapsed_time,lthr:x.lthr,hrmax:x.athlete_max_hr,reps:x.reps,tz:x.icu_hr_zone_times,int:x.icu_intensity,trimp:x.trimp,cad:x.average_cadence,id:x.id,d:x.start_date_local,type:x.type,name:x.name,km:r1((x.distance||0)/1000,2),min:r1((x.moving_time||0)/60),load:x.icu_training_load,hr:r1(x.average_heartrate,0),dplus:r1(x.total_elevation_gain,0),laps:x.icu_lap_count,iv:x.interval_summary,note:x.description});
 const mapEv=x=>({ext:x.external_id,id:x.id,d:x.start_date_local,cat:x.category,type:x.type,name:x.name,desc:x.description,min:x.moving_time?Math.round(x.moving_time/60):null});
 const mapW=x=>{const o={d:x.id,hrv:x.hrv,rhr:x.restingHR,sleepH:x.sleepSecs?r1(x.sleepSecs/3600):null,ctl:r1(x.ctl),atl:r1(x.atl)};WK.forEach(k=>{if(x[k]!=null)o[k]=x[k]});return o};
 // every wellness field Garmin/intervals.icu may fill; all go to the coach
@@ -97,7 +97,7 @@ function renderToday(){
   if(ch.childNodes.length)body.append(ch);
   const lines=(e.desc||'').split('\n').map(l=>l.trim()).filter(Boolean);if(lines.length){const ol=el('ol');lines.forEach(l=>ol.append(el('li','',l.replace(/^- /,''))));body.append(ol)}});
  else{body.append(el('h2','',st[0]==='bad'?'Repos ou footing très facile':st[0]==='warn'?'Plutôt facile aujourd\'hui':'Rien de prévu'),el('div','muted',st[2]+' Demande ta séance au coach.'))}
- if(done.length){body.append(el('p','done','✓ Fait : '+done.map(actLine).join(' · ')));evs.forEach(e=>{const c=vsPlan(e,done);if(c)body.append(el('p','vs',c))})}
+ if(done.length){done.forEach(a=>{const b=el('button','done tapd','✓ Fait : '+actLine(a)+' ›');b.type='button';b.onclick=()=>openAct(a);body.append(b)});evs.forEach(e=>{const c=vsPlan(e,done);if(c)body.append(el('p','vs',c))})}
  const pp=planProgress(),pg=$('prog');pg.hidden=!pp||todayISO>pp.last;$('wk').hidden=pg.hidden||todayISO<pp.start;if(pp)$('wk').textContent='Semaine '+pp.wk+'/'+pp.tot;
  if(pp&&!pg.hidden){const pre=todayISO<pp.start,dt=Math.ceil((new Date(GOALS.d10+'T12:00')-new Date(todayISO+'T12:00'))/864e5);
   pg.querySelector('span').textContent=pre?'Plan : démarre '+fr(pp.start,{weekday:'long',day:'numeric',month:'short'}):'Test 10 km dans '+dt+' j';
@@ -184,12 +184,31 @@ function renderCal(){
 function renderDay(){
  $('dayT').textContent=fr(selDay,{weekday:'long',day:'numeric',month:'long'});
  const L=$('dayL');L.innerHTML='';
- const items=allActs().filter(a=>a.d.slice(0,10)===selDay).map(a=>['Fait · '+actLine(a),a.note||(a.iv?a.iv.join(' · '):'')]).concat(allEvs().filter(e=>e.d.slice(0,10)===selDay).map(e=>{const c=vsPlan(e,allActs().filter(a=>a.d.slice(0,10)===selDay));return['Prévu · '+(e.name||e.type)+(e.min?' · '+e.min+' min':''),(c?c+'\n\n':'')+(e.desc||'')]}));
+ const items=allActs().filter(a=>a.d.slice(0,10)===selDay).map(a=>['Fait · '+actLine(a),a.note||'Touche pour le détail',a]).concat(allEvs().filter(e=>e.d.slice(0,10)===selDay).map(e=>{const c=vsPlan(e,allActs().filter(a=>a.d.slice(0,10)===selDay));return['Prévu · '+(e.name||e.type)+(e.min?' · '+e.min+' min':''),(c?c+'\n\n':'')+(e.desc||'')]}));
  if(!items.length){const p=document.createElement('p');p.className='muted';p.style.margin='0';p.textContent='Rien ce jour-là.';L.appendChild(p)}
- items.forEach(([t,dsc])=>{const d=document.createElement('div');d.className='it';const b=document.createElement('b');b.textContent=t;d.appendChild(b);if(dsc){const p=document.createElement('p');p.textContent=dsc;d.appendChild(p)}L.appendChild(d)});
+ items.forEach(([t,dsc,act])=>{const d=document.createElement(act?'button':'div');d.className='it'+(act?' tap':'');if(act){d.type='button';d.onclick=()=>openAct(act)}const b=document.createElement('b');b.textContent=t;d.appendChild(b);if(dsc){const p=document.createElement('p');p.textContent=dsc;d.appendChild(p)}L.appendChild(d)});
 }
 $('prevM').onclick=()=>{cal=new Date(cal.getFullYear(),cal.getMonth()-1,1);renderCal()};
 $('nextM').onclick=()=>{cal=new Date(cal.getFullYear(),cal.getMonth()+1,1);renderCal()};
+
+// ---------- one session in detail (data from intervals.icu) ----------
+async function openAct(a){
+ const B=$('actBody');B.innerHTML='';const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+ $('actT').textContent=label(a)+' · '+fr(a.d,{weekday:'long',day:'numeric',month:'long'});
+ const run=a.type==='Run'&&a.km>0,stats=[['Distance',run?String(a.km).replace('.',',')+' km':null],['Durée',fmt(a.min*60)],['Allure',run?pace(a.min,a.km)+'/km':null],['FC moy.',a.hr?a.hr+' bpm':null],['FC max',a.mhr?a.mhr+' bpm':null],['D+',a.dplus?a.dplus+' m':null],
+  ['Charge',a.load??null],['Intensité',a.int?Math.round(a.int)+' %':null],['TRIMP',a.trimp?Math.round(a.trimp):null],['Cadence',a.cad?Math.round(a.cad*(a.cad<120?2:1))+' pas/min':null],['Foulée',a.stride?a.stride.toFixed(2)+' m':null],['Dérive cardiaque',a.dec!=null?a.dec.toFixed(1)+' %':null],['Calories',a.cal??null]].filter(x=>x[1]!=null);
+ const g=el('div','agrid');stats.forEach(([k,v])=>{const c=el('div');c.append(el('span','src',k),el('b','',String(v)));g.append(c)});B.append(g);
+ if(a.tz&&a.tz.some(x=>x>0)){const tot=a.tz.reduce((p,x)=>p+x,0),col=['#d9dbe3','#9fc2fb','#8fd8b5','#ffd98a','#ffc4a3','#f7a9a9','#e88'];
+  const w=el('div','card0');w.append(el('h3','','Temps par zone FC'));a.tz.forEach((t,i)=>{if(!t)return;const r=el('div','zrow');r.append(el('span','','Z'+(i+1)));const bar=el('div','zbar');const f=el('i');f.style.width=(t/tot*100)+'%';f.style.background=col[i]||col[6];bar.append(f);r.append(bar,el('span','',fmt(t)));w.append(r)});B.append(w)}
+ if(a.note)B.append(el('p','muted',a.note));
+ const lp=el('div','card0');lp.append(el('h3','',a.laps>=5?'Répétitions':'Tours'));const tb=el('table','zt');lp.append(tb);tb.innerHTML='<tr><td class="muted">Chargement…</td></tr>';B.append(lp);
+ const link=el('a','rb','Voir dans intervals.icu');link.href='https://intervals.icu/activities/'+encodeURIComponent(a.id);link.target='_blank';link.rel='noopener noreferrer';link.style.marginTop='12px';B.append(link);
+ $('actSheet').showModal();
+ try{const iv=await req('/activity/'+encodeURIComponent(a.id)+'/intervals',cfg);const L=(iv.icu_intervals||[]).filter(i=>i.distance>0&&i.moving_time>0);
+  tb.innerHTML='<tr><th>#</th><th>Type</th><th>Dist.</th><th>Allure</th><th>FC</th></tr>'+L.map((i,n)=>'<tr><td>'+(n+1)+'</td><td>'+(i.type==='WORK'?'Effort':i.type==='RECOVERY'?'Récup':esc(i.type||''))+'</td><td>'+(i.distance>=1000?(i.distance/1000).toFixed(2).replace('.',',')+' km':Math.round(i.distance)+' m')+'</td><td>'+(run?fmt(i.moving_time/i.distance*1000):fmt(i.moving_time))+'</td><td>'+(i.average_heartrate?Math.round(i.average_heartrate):'–')+'</td></tr>').join('')||'<tr><td class="muted">Pas de tours.</td></tr>'}
+ catch(e){tb.innerHTML='<tr><td class="muted">'+esc(e.message)+'</td></tr>'}
+}
+$('actClose').onclick=()=>$('actSheet').close();
 
 // ---------- charts ----------
 function chart(id,W,series,opt){

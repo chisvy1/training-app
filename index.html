@@ -187,6 +187,17 @@ button.link{background:none;min-height:32px;padding:0;color:var(--accd);font-siz
 </main>
 
 <style>
+dialog{border:0;border-radius:22px 22px 0 0;margin:auto auto 0;width:100%;max-width:640px;max-height:88vh;padding:18px 16px calc(18px + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);overflow:auto}
+dialog::backdrop{background:#0006}
+.agrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}.agrid div{background:var(--card);border-radius:12px;padding:8px 10px}.agrid b{display:block;font-size:17px}
+.card0{background:var(--card);border-radius:16px;padding:14px;margin-top:12px}
+.zrow{display:grid;grid-template-columns:2em minmax(0,1fr) 3.6em;gap:8px;align-items:center;font-size:13px;margin-top:6px}.zbar{height:10px;border-radius:5px;background:var(--fill);overflow:hidden}.zbar i{display:block;height:100%}
+.it.tap{width:100%;text-align:left;font-weight:400;min-height:0;display:block}.it.tap b::after{content:" ›";color:var(--mute)}
+button.tapd{background:none;padding:0;min-height:0;text-align:left;margin:10px 0 0;color:var(--okd)}
+</style>
+<dialog id="actSheet" aria-labelledby="actT"><div class="row"><h3 id="actT" style="font-size:19px;text-transform:capitalize"></h3><button type="button" id="actClose" style="min-height:36px">Fermer</button></div><div id="actBody"></div></dialog>
+
+<style>
 nav.tabs{position:fixed;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:5}
 nav.tabs button{background:transparent;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:500;padding:4px 0;min-height:52px;color:var(--mute)}
 nav.tabs button[aria-current=page]{color:var(--accd);font-weight:600}

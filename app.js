@@ -50,7 +50,7 @@ let D=null,cfg=get(KS),cal=new Date(today.getFullYear(),today.getMonth(),1),selD
 const extraActs={},extraEvs={};
 
 // ---------- tabs ----------
-function show(v){document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('nav.tabs button').forEach(x=>x.dataset.v===v?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));scrollTo(0,0);if(v==='cal')renderCal();if(v==='form'&&D)drawCharts()}
+function show(v){document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('nav.tabs button').forEach(x=>x.dataset.v===v?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));scrollTo(0,0);if(v==='cal')renderCal();if(v==='renfo')renderReels();if(v==='form'&&D)drawCharts()}
 document.querySelectorAll('nav.tabs button').forEach(x=>x.onclick=()=>show(x.dataset.v));
 
 // ---------- header + today ----------
@@ -278,16 +278,46 @@ $('copyIcon').onclick=async()=>{try{await navigator.clipboard.writeText($('iconU
 
 // ---------- renfo: one tap, saved in intervals.icu as a manual activity (tap again to remove) ----------
 const renfoToday=n=>allActs().find(a=>a.type==='WeightTraining'&&a.d.slice(0,10)===todayISO&&a.name===n);
-function renderRenfo(){const on=['Haltères','Calisthénie','Renfo'].filter(renfoToday);document.querySelectorAll('#renfo button').forEach(b=>b.setAttribute('aria-pressed',!!renfoToday(b.dataset.r)));
+function renderRenfo(){const on=allActs().filter(a=>a.type==='WeightTraining'&&a.d.slice(0,10)===todayISO).map(a=>a.name||'Renfo');document.querySelectorAll('#renfo button').forEach(b=>b.setAttribute('aria-pressed',!!renfoToday(b.dataset.r)));
  $('renfoState').textContent=on.length?'✓ Noté aujourd\'hui : '+on.map(n=>n==='Renfo'?'renfo':n.toLowerCase()).join(', ')+'. Re-tape pour retirer.':'Rien de noté aujourd\'hui. Un tap pour ajouter ta séance.'}
 function renderPaces(){const z=zones();if(!z){$('paces').innerHTML='<tr><td class="muted">Pas encore assez de fractionné pour estimer tes allures.</td></tr>';return}
  const pick=['Z2 · Footing','SV2 · Seuil','Z4 · Allure 10 km','Z5 · VMA'];
  $('paces').innerHTML='<tr><th>Zone</th><th>Allure /km</th><th>FC</th></tr>'+z.rows.filter(r=>pick.includes(r[0])).map(r=>'<tr><td>'+esc(r[0].split(' · ')[1])+'</td><td>'+esc(r[1])+'</td><td>'+esc(r[2])+'</td></tr>').join('')}
-document.querySelectorAll('#renfo button').forEach(b=>b.onclick=async()=>{if(!cfg)return;const n=b.dataset.r,ex=renfoToday(n);b.disabled=true;$('renfoMsg').textContent=ex?'Suppression…':'Enregistrement…';
+// add or remove today's strength session named n in intervals.icu
+async function toggleRenfo(n,msg,desc){if(!cfg){msg.textContent='Connecte intervals.icu dans Réglages.';return}const ex=renfoToday(n);msg.textContent=ex?'Suppression…':'Enregistrement…';
  try{if(ex)await req('/activity/'+encodeURIComponent(ex.id),cfg,{method:'DELETE'}).catch(e=>{if(e.status!==404)throw e}); // 404: already gone
-  else await api('/activities/manual',cfg,{method:'POST',body:JSON.stringify({type:'WeightTraining',name:n,start_date_local:todayISO+'T18:00:00',moving_time:2700,external_id:'renfo-'+todayISO+'-'+n})});
-  D=await load(cfg);put(KC,D);render();$('renfoMsg').textContent=ex?n+' retiré.':n+' noté pour aujourd\'hui (45 min).'}
- catch(e){$('renfoMsg').textContent=e.message}finally{b.disabled=false}});
+  else await api('/activities/manual',cfg,{method:'POST',body:JSON.stringify({type:'WeightTraining',name:n,description:desc||undefined,start_date_local:todayISO+'T18:00:00',moving_time:2700,external_id:'renfo-'+todayISO+'-'+n})});
+  D=await load(cfg);put(KC,D);render();msg.textContent=ex?n+' retiré.':n+' noté pour aujourd\'hui.'}
+ catch(e){msg.textContent=e.message}}
+document.querySelectorAll('#renfo button').forEach(b=>b.onclick=async()=>{b.disabled=true;await toggleRenfo(b.dataset.r,$('renfoMsg'));b.disabled=false});
+
+// ---------- reels library: links only, kept on this phone (videos stay on Instagram) ----------
+const KR='reels',CATS=['Calisthénie','Haltères','Gainage','Mobilité','Haut du corps','Jambes','Autre'];let reels=get(KR)||[],rCat='';
+const okUrl=u=>{try{const x=new URL(u);return x.protocol==='https:'}catch(e){return false}};
+$('rCat').innerHTML=CATS.map(c=>'<option>'+c+'</option>').join('');
+function renderReels(){
+ const used=CATS.filter(c=>reels.some(r=>r.c===c));if(rCat&&!used.includes(rCat))rCat='';
+ $('rFilter').innerHTML=['',...used].map(c=>'<button type="button" data-c="'+esc(c)+'" aria-pressed="'+(c===rCat)+'">'+esc(c||'Toutes')+'</button>').join('');
+ $('rFilter').querySelectorAll('button').forEach(b=>b.onclick=()=>{rCat=b.dataset.c;renderReels()});
+ const list=reels.filter(r=>!rCat||r.c===rCat);$('rCount').textContent=list.length+' séance'+(list.length>1?'s':'');
+ const L=$('rList');L.innerHTML='';if(!list.length){L.innerHTML='<p class="muted" style="margin:8px 0 0">Aucun reel pour l\'instant. Colle un lien ci-dessus.</p>';return}
+ list.forEach(r=>{const d=document.createElement('div');d.className='reel'+(r.id===rPick?' pick':'');
+  const t=document.createElement('div');const b=document.createElement('b');b.textContent=r.n;const m=document.createElement('span');m.className='src';m.textContent=r.c+(r.last?' · fait le '+fr(r.last):'');t.append(b,m);
+  const a=document.createElement('a');a.href=r.u;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Ouvrir';a.className='rb';
+  const f=document.createElement('button');f.type='button';f.textContent=renfoToday(r.n)?'✓ Fait':'Fait';f.className='rb';f.onclick=async()=>{f.disabled=true;await toggleRenfo(r.n,$('rMsg'),r.u);if(renfoToday(r.n)){r.last=todayISO;put(KR,reels)}renderReels()};
+  const x=document.createElement('button');x.type='button';x.textContent='✕';x.className='rb x';x.setAttribute('aria-label','Supprimer '+r.n);x.onclick=()=>{reels=reels.filter(y=>y!==r);put(KR,reels);renderReels()};
+  d.append(t,a,f,x);L.append(d)})
+}
+let rPick=null;
+$('rAdd').addEventListener('submit',e=>{e.preventDefault();const u=$('rUrl').value.trim(),n=$('rName').value.trim();
+ if(!okUrl(u)){$('rMsg').textContent='Colle un lien qui commence par https://';return}
+ reels.unshift({id:Date.now(),u,n:n||'Séance '+(reels.length+1),c:$('rCat').value});put(KR,reels);$('rUrl').value='';$('rName').value='';$('rMsg').textContent='Ajouté.';renderReels()});
+$('rRand').onclick=()=>{const list=reels.filter(r=>!rCat||r.c===rCat);if(!list.length)return;
+ // favour the ones done least recently
+ const p=list.slice().sort((a,b)=>(a.last||'')<(b.last||'')?-1:1).slice(0,Math.max(1,Math.ceil(list.length/2)));rPick=p[Math.floor(Math.random()*p.length)].id;renderReels();$('rList').querySelector('.pick')?.scrollIntoView({block:'center'})};
+$('rExport').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(reels));$('rMsg').textContent='Liste copiée : garde-la dans tes Notes.'}catch(e){$('rMsg').textContent='Copie impossible ici.'}};
+$('rImport').onclick=()=>{try{const v=JSON.parse($('rJson').value);if(!Array.isArray(v))throw 0;const ok=v.filter(r=>r&&okUrl(r.u)&&typeof r.n==='string'&&CATS.includes(r.c));reels=ok.concat(reels.filter(r=>!ok.some(o=>o.u===r.u)));put(KR,reels);$('rJson').value='';$('rMsg').textContent=ok.length+' séances importées.';renderReels()}catch(e){$('rMsg').textContent='Liste invalide.'}};
+renderReels();
 
 // ---------- settings ----------
 $('cfg').addEventListener('submit',async e=>{e.preventDefault();const c={id:$('aid').value.replace(/\s/g,'').toLowerCase(),key:$('akey').value.replace(/\s/g,'')};$('setupMsg').textContent='Connexion…';

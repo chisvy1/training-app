@@ -7,11 +7,13 @@ const addDays=(iso,n)=>{const d=new Date(iso+'T12:00');d.setDate(d.getDate()+n);
 const today=new Date(),todayISO=localISO(today);
 const fr=(s,o={weekday:'short',day:'numeric',month:'short'})=>new Date(s.slice(0,10)+'T12:00').toLocaleDateString('fr-FR',o);
 const pace=(min,km)=>{const s=Math.round(min*60/km);return Math.floor(s/60)+':'+pad(s%60)};
+const fmt=s=>{s=Math.round(s);return Math.floor(s/60)+':'+pad(s%60)};
 const r1=(x,n=1)=>x==null?null:Math.round(x*10**n)/10**n;
 const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const KS='icu-cfg',KC='icu-cache2';
-const GOALS={d10:'2027-02-19',dmb:'2027-06-25'}; // shortcut: estimated race dates, set the real ones once known
+const ATHLETE={cm:'175-176',kg:70}; // as told by the user; a weight logged in intervals.icu takes over
+const GOALS={race10:'fév.-mars · date à fixer',d10:'2027-02-06',dmb:'2027-06-25'}; // 10 km test (plan), 90 km du Mont-Blanc (official date)
 
 // ---------- intervals.icu (key stays in this phone's storage) ----------
 const api=(path,c,opt)=>req('/athlete/'+encodeURIComponent(c.id)+path,c,opt);
@@ -20,25 +22,27 @@ async function req(path,c,opt={}){
  if(!r.ok)throw new Error(r.status===401?'Clé refusée par intervals.icu : vérifie qu\'elle est collée en entier, sans espace.':r.status===403||r.status===404?'ID athlète inconnu (format i123456).':'intervals.icu a répondu '+r.status);
  return r.status===204?null:r.json();
 }
-const mapAct=x=>({reps:x.reps,id:x.id,d:x.start_date_local,type:x.type,name:x.name,km:r1((x.distance||0)/1000,2),min:r1((x.moving_time||0)/60),load:x.icu_training_load,hr:r1(x.average_heartrate,0),dplus:r1(x.total_elevation_gain,0),laps:x.icu_lap_count,iv:x.interval_summary,note:x.description});
-const mapEv=x=>({id:x.id,d:x.start_date_local,cat:x.category,type:x.type,name:x.name,desc:x.description,min:x.moving_time?Math.round(x.moving_time/60):null});
+const mapAct=x=>({lthr:x.lthr,hrmax:x.athlete_max_hr,reps:x.reps,tz:x.icu_hr_zone_times,int:x.icu_intensity,trimp:x.trimp,cad:x.average_cadence,id:x.id,d:x.start_date_local,type:x.type,name:x.name,km:r1((x.distance||0)/1000,2),min:r1((x.moving_time||0)/60),load:x.icu_training_load,hr:r1(x.average_heartrate,0),dplus:r1(x.total_elevation_gain,0),laps:x.icu_lap_count,iv:x.interval_summary,note:x.description});
+const mapEv=x=>({ext:x.external_id,id:x.id,d:x.start_date_local,cat:x.category,type:x.type,name:x.name,desc:x.description,min:x.moving_time?Math.round(x.moving_time/60):null});
+// every wellness field Garmin/intervals.icu may fill; all go to the coach
+const WK=['vo2max','sleepScore','sleepQuality','avgSleepingHR','spO2','respiration','steps','stress','readiness','rampRate','weight','soreness','fatigue','mood','motivation','injury','hrvSDNN','baevskySI'];
 async function load(c){
  const from=addDays(todayISO,-41),q='?oldest='+from+'&newest='+todayISO;
- const [w,a,e,pc]=await Promise.all([api('/wellness'+q,c),api('/activities'+q,c),api('/events?oldest='+from+'&newest='+addDays(todayISO,120),c),api('/pace-curves.json?type=Run&curves=90d',c).catch(()=>null)]);
+ const [w,a,e,pc,ath]=await Promise.all([api('/wellness'+q,c),api('/activities'+q,c),api('/events?oldest='+from+'&newest='+addDays(todayISO,120),c),api('/pace-curves.json?type=Run&curves=90d',c).catch(()=>null),api('',c).catch(()=>null)]);
  // interval sessions: their average pace hides the reps, so fetch each rep's pace
- const recent=a.filter(x=>x.type==='Run'&&x.icu_lap_count>=5&&x.start_date_local>=addDays(todayISO,-28));
+ const recent=a.filter(x=>x.type==='Run'&&x.icu_lap_count>=5);
  await Promise.all(recent.map(async x=>{try{const iv=await req('/activity/'+encodeURIComponent(x.id)+'/intervals',c);
-  x.reps=(iv.icu_intervals||[]).filter(i=>i.type==='WORK'&&i.distance>=100&&i.moving_time>=20&&i.moving_time<=900).slice(0,20).map(i=>{const s=Math.round(i.moving_time/i.distance*1000);return Math.round(i.distance)+'m@'+Math.floor(s/60)+':'+pad(s%60)+'/km'+(i.average_heartrate?' '+Math.round(i.average_heartrate)+'bpm':'')})}catch(e){}}));
+  x.reps=(iv.icu_intervals||[]).filter(i=>i.type==='WORK'&&i.distance>=100&&i.moving_time>=20&&i.moving_time<=900).slice(0,20).map(i=>({m:Math.round(i.distance),t:i.moving_time,hr:i.average_heartrate?Math.round(i.average_heartrate):undefined}))}catch(e){}}));
  const best={};if(pc&&pc.list&&pc.list[0]){const l=pc.list[0];l.distance.forEach((d,i)=>{const k=Math.round(d);if([400,1000,2000,3000,5000,10000].includes(k))best[k]=l.values[i]})}
- return{pulled:new Date().toISOString(),best,from,
-  wellness:w.map(x=>({d:x.id,hrv:x.hrv,rhr:x.restingHR,sleepH:x.sleepSecs?r1(x.sleepSecs/3600):null,sleepScore:x.sleepScore,ctl:r1(x.ctl),atl:r1(x.atl)})),
+ return{pulled:new Date().toISOString(),best,from,name:ath&&(ath.firstname||(ath.name||'').split(' ')[0])||'',
+  wellness:w.map(x=>{const o={d:x.id,hrv:x.hrv,rhr:x.restingHR,sleepH:x.sleepSecs?r1(x.sleepSecs/3600):null,ctl:r1(x.ctl),atl:r1(x.atl)};WK.forEach(k=>{if(x[k]!=null)o[k]=x[k]});return o}),
   activities:a.map(mapAct).sort((p,q)=>p.d<q.d?-1:1),events:e.map(mapEv)};
 }
 
 // ---------- classification ----------
-const kind=a=>a.type==='WeightTraining'?'gym':a.type==='Run'?(a.laps>=5?'iv':'run'):'other'; // many laps = interval session
-const label=a=>({gym:a.name||'Muscu',iv:'Fractionné',run:'Course',other:a.type==='AlpineSki'?'Ski':a.type})[kind(a)];
-const actLine=a=>kind(a)==='gym'?label(a)+' · '+Math.round(a.min)+' min':kind(a)==='other'?label(a)+' · '+Math.round(a.min)+' min':label(a)+' · '+a.km+' km · '+pace(a.min,a.km)+'/km · '+Math.round(a.min)+' min';
+const kind=a=>a.type==='Run'?(a.laps>=5?'iv':'run'):'other'; // many laps = interval session
+const label=a=>({iv:'Fractionné',run:'Course',other:{AlpineSki:'Ski',WeightTraining:'Muscu'}[a.type]||a.type})[kind(a)];
+const actLine=a=>kind(a)==='other'?label(a)+' · '+Math.round(a.min)+' min':label(a)+' · '+a.km+' km · '+pace(a.min,a.km)+'/km · '+Math.round(a.min)+' min';
 
 let D=null,cfg=get(KS),cal=new Date(today.getFullYear(),today.getMonth(),1),selDay=todayISO;
 const extraActs={},extraEvs={};
@@ -54,12 +58,28 @@ function render(){
  const W=D.wellness;const last=k=>{for(let i=W.length-1;i>=0;i--)if(W[i][k]!=null)return W[i];return null};
  S={h:stats(W,'hrv'),r:stats(W,'rhr'),s:stats(W,'sleepH'),lh:last('hrv'),lr:last('rhr'),ls:last('sleepH'),ll:last('ctl')};
  $('date').textContent=today.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
- if(S.lh&&S.lr){const z=(S.lh.hrv-S.h.m)/S.h.sd,rz=(S.lr.rhr-S.r.m)/S.r.sd;
-  st=z<-1||rz>1.2?['bad','Récupération basse','HRV ou FC au repos hors de ta normale']:z<-0.5||(S.ls&&S.ls.sleepH<6)?['warn','Récupération moyenne','Récupération à surveiller']:['ok','Bien récupéré','HRV dans ou au-dessus de ta normale'];
-  $('headline').textContent=st[0]==='ok'?'Feu vert, HRV à '+S.lh.hrv+' ms':st[0]==='warn'?'Journée à doser, HRV à '+S.lh.hrv+' ms':'Lève le pied, HRV à '+S.lh.hrv+' ms';
-  $('status').querySelector('.dot').style.background={ok:'var(--ok)',warn:'var(--warn)',bad:'var(--bad)'}[st[0]];$('status').querySelector('span').textContent=st[1];
-  const f=[[S.lh.hrv,'ms','HRV (moy. '+Math.round(S.h.m)+')'],[S.ls?String(S.ls.sleepH).replace('.',','):'—','h','sommeil'],[S.lr.rhr,'bpm','FC repos (moy. '+Math.round(S.r.m)+')']];
-  $('facts').innerHTML=f.map(x=>'<div class="fact"><b>'+esc(x[0])+'<small style="font-size:14px"> '+x[1]+'</small></b><span>'+esc(x[2])+'</span></div>').join('');
+ if(D.name)$('hello').textContent='Bonjour '+D.name;
+ if(S.lh&&S.lr){
+  // readiness 0-100: HRV and resting HR vs own normal, plus sleep; our formula, not Garmin's
+  const cl=x=>Math.max(-2,Math.min(2,x)),zh=cl((S.lh.hrv-S.h.m)/S.h.sd),zr=cl((S.lr.rhr-S.r.m)/S.r.sd),zs=S.ls?cl((S.ls.sleepH-S.s.m)/S.s.sd):0;
+  const sc=Math.max(0,Math.min(100,Math.round(60+12*zh-8*zr+5*Math.min(zs,1))));S.score=sc;
+  st=sc>=75?['ok','Prêt à charger']:sc>=55?['warn','Séance normale, sans forcer']:['bad','Récupère aujourd\'hui'];
+  st[2]=(zh>=0?'HRV au-dessus':'HRV sous')+' de ta normale, '+(S.ls?String(S.ls.sleepH).replace('.',',')+' h de sommeil':'sommeil inconnu')+', FC repos '+(zr<=0?'basse':'haute')+'.';
+  $('score').textContent=sc;$('ring').style.strokeDashoffset=276.5*(1-sc/100);$('ring').style.stroke={ok:'var(--okd)',warn:'var(--warnd)',bad:'var(--badd)'}[st[0]];
+  $('readyT').textContent=st[1];$('readyD').textContent=st[2];
+  const W7=W.slice(-7),sp=(k,band)=>{const v=W7.map(x=>x[k]);const n=v.filter(x=>x!=null);if(n.length<2)return'';let lo=Math.min(...n),hi=Math.max(...n);if(band){lo=Math.min(lo,band.m-band.sd);hi=Math.max(hi,band.m+band.sd)}const Y=x=>36-(x-lo)/(hi-lo||1)*32;
+   return'<svg viewBox="0 0 140 38" preserveAspectRatio="none" aria-hidden="true">'+(band?'<rect x="0" width="140" y="'+Y(band.m+band.sd)+'" height="'+(Y(band.m-band.sd)-Y(band.m+band.sd))+'" fill="var(--fill)"/>':'')+'<polyline fill="none" stroke="var(--accd)" stroke-width="2.5" points="'+v.map((x,i)=>x==null?'':(i*140/6).toFixed(1)+','+Y(x).toFixed(1)).filter(Boolean).join(' ')+'"/></svg>'};
+  const bars=W7.map(x=>x.sleepH),bmax=Math.max(...bars.filter(x=>x!=null),1),sb='<svg viewBox="0 0 140 38" aria-hidden="true">'+bars.map((x,i)=>x==null?'':'<rect x="'+(i*20+2)+'" y="'+(38-x/bmax*38)+'" width="15" height="'+(x/bmax*38)+'" rx="3" fill="'+(x<6?'var(--iv)':'var(--run)')+'"/>').join('')+'</svg>';
+  const tsb=S.ll?Math.round(S.ll.ctl-S.ll.atl):null,dh=Math.round(S.lh.hrv-S.h.m),dr=Math.round(S.lr.rhr-S.r.m);
+  const t=(go,l,v,u,dl,neg,svg)=>'<button type="button" class="tile" data-go="'+go+'"><div class="lbl">'+l+'</div><b>'+esc(v)+' <small>'+u+'</small></b><div class="dl'+(neg?' n':'')+'">'+esc(dl)+'</div>'+svg+'</button>';
+  $('tiles').innerHTML=t('f-hrv','HRV',S.lh.hrv,'ms',(dh>=0?'+':'')+dh+' vs normale',dh<0,sp('hrv',S.h))+
+   t('f-sleep','Sommeil',S.ls?String(S.ls.sleepH).replace('.',','):'—','h',S.ls&&S.ls.sleepScore?'score '+S.ls.sleepScore:'moy. '+S.s.m.toFixed(1).replace('.',','),S.ls&&S.ls.sleepH<6,sb)+
+   t('f-rhr','FC repos',S.lr.rhr,'bpm',(dr>0?'+':'')+dr+' vs moyenne',dr>0,sp('rhr',S.r))+
+   t('f-load','Forme − fatigue',tsb==null?'—':(tsb>0?'+':'')+tsb,'',tsb!=null&&tsb<-10?'fatigue élevée':'charge maîtrisée',tsb!=null&&tsb<-10,sp('atl'));
+  const z=zones(),v=vo2(),V=W.filter(x=>x.vo2max);
+  $('tiles2').innerHTML=t('zones','VMA estimée',z?z.vma.toFixed(1).replace('.',','):'—','km/h',z?'10 km ≈ '+fmt(z.ten):'pas assez de fractionné',false,'')+
+   t('f-vo2','VO2 max',v||'—','',V.length>1?((V[V.length-1].vo2max-V[0].vo2max>=0?'+':'')+(V[V.length-1].vo2max-V[0].vo2max))+' depuis le '+fr(V[0].d):'montre Garmin',false,'');
+  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{show('form');const c=$(b.dataset.go);if(c)setTimeout(()=>c.scrollIntoView({block:'start'}),50)});
  }
  $('pulled').textContent='Mis à jour '+new Date(D.pulled).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+' · Garmin via intervals.icu';
  renderToday();renderGoals();if($('v-cal').classList.contains('on'))renderCal();if($('v-form').classList.contains('on'))drawCharts();
@@ -67,16 +87,70 @@ function render(){
 function renderToday(){
  const evs=allEvs().filter(e=>e.d.slice(0,10)===todayISO&&e.cat!=='NOTE'),done=allActs().filter(a=>a.d.slice(0,10)===todayISO);
  const body=$('planBody');body.innerHTML='';
- if(evs.length)evs.forEach(e=>{const h=document.createElement('h3');h.textContent=e.name||e.type;const p=document.createElement('div');p.className='desc';p.textContent=e.desc||'';body.append(h,p)});
- else{const h=document.createElement('h3');h.textContent=st[0]==='bad'?'Repos ou footing très facile':st[0]==='warn'?'Rien de prévu, plutôt facile':'Rien de prévu au calendrier';const p=document.createElement('p');p.className='muted';p.style.margin='6px 0 0';p.textContent=st[2]+'. Demande ta séance au coach ci-dessous.';body.append(h,p)}
- if(done.length){const p=document.createElement('p');p.style.margin='10px 0 0';p.style.fontWeight='600';p.textContent='Fait : '+done.map(actLine).join(' · ');body.appendChild(p)}
+ const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+ if(evs.length)evs.forEach(e=>{body.append(el('h2','',e.name||e.type));if(e.min)body.append(el('div','muted','≈ '+e.min+' min'));
+  const ch=el('div','chips'),m=(e.desc||'').match(/(\d+ × \d+ (?:m|km|min)) à (\d:\d\d\/km)/),r=(e.desc||'').match(/récup ([^\n,]+?)(?: en trottinant| en marchant)?(?:\n|$)/),hb=(e.desc||'').match(/(\d{3}-\d{3}) bpm/),z=zones();
+  if(m)ch.append(el('span','c-p',m[1]+' à '+m[2]));if(r)ch.append(el('span','c-r','Récup '+r[1]));
+  const hr=hb?hb[1]+' bpm':z?(/VMA|Activation/.test(e.name)?'FC '+(z.sv2+5)+'+':/Seuil/.test(e.name)?'FC '+(z.sv2-5)+'-'+(z.sv2+2):/Footing|Sortie|SL/.test(e.name)?'FC < '+z.sv1:''):'';if(hr)ch.append(el('span','c-h',hr));
+  if(ch.childNodes.length)body.append(ch);
+  const lines=(e.desc||'').split('\n').map(l=>l.trim()).filter(Boolean);if(lines.length){const ol=el('ol');lines.forEach(l=>ol.append(el('li','',l.replace(/^- /,''))));body.append(ol)}});
+ else{body.append(el('h2','',st[0]==='bad'?'Repos ou footing très facile':st[0]==='warn'?'Plutôt facile aujourd\'hui':'Rien de prévu'),el('div','muted',st[2]+'. Demande ta séance au coach.'))}
+ if(done.length){body.append(el('p','done','✓ Fait : '+done.map(actLine).join(' · ')));evs.forEach(e=>{const c=vsPlan(e,done);if(c)body.append(el('p','vs',c))})}
+ const pp=planProgress(),pg=$('prog');pg.hidden=!pp||todayISO>pp.last;$('wk').hidden=pg.hidden||todayISO<pp.start;if(pp)$('wk').textContent='Semaine '+pp.wk+'/'+pp.tot;
+ if(pp&&!pg.hidden){const pre=todayISO<pp.start,dt=Math.ceil((new Date(GOALS.d10+'T12:00')-new Date(todayISO+'T12:00'))/864e5);
+  pg.querySelector('span').textContent=pre?'Plan : démarre '+fr(pp.start,{weekday:'long',day:'numeric',month:'short'}):'Test 10 km dans '+dt+' j';
+  pg.querySelector('i').style.width=(pre?0:Math.min(100,(pp.wk-1)/pp.tot*100+100/pp.tot/2))+'%'}
+ // week strip
+ const m=monday(todayISO),acts=allActs(),pl=allEvs().filter(e=>e.cat!=='NOTE');let w='';
+ ['L','M','M','J','V','S','D'].forEach((l,i)=>{const iso=addDays(m,i),da=acts.filter(a=>a.d.slice(0,10)===iso),hasPlan=pl.some(e=>e.d.slice(0,10)===iso);
+  const k=da.some(a=>kind(a)==='iv')?'iv':da.some(a=>kind(a)==='run')?'run':hasPlan?'plan':'';
+  const txt=k==='run'||k==='iv'?'✓':String(+iso.slice(8));
+  w+='<div>'+l+'<b class="'+k+(iso===todayISO?' today':'')+'">'+txt+'</b></div>'});
+ $('week').innerHTML=w;
+ const wa=acts.filter(a=>a.type==='Run'&&monday(a.d)===m),wp=pl.filter(e=>monday(e.d)===m).length,km=wa.reduce((s,a)=>s+a.km,0);
+ $('wkKm').textContent=String(r1(km)).replace('.',',')+' km · '+wa.length+' sortie'+(wa.length>1?'s':'');
+ $('wkBar').style.width=(wp?Math.min(100,wa.length/wp*100):wa.length?100:0)+'%';$('wkTxt').textContent=wp?wa.length+' faite'+(wa.length>1?'s':'')+' · '+wp+' prévue'+(wp>1?'s':''):'Pas de séance prévue cette semaine';
 }
 function renderGoals(){
- const days=d=>Math.ceil((new Date(d+'T12:00')-new Date(todayISO+'T12:00'))/864e5);
- $('goals').innerHTML='<div class="goal a">10 km sub 40<b>J-'+days(GOALS.d10)+'</b></div><div class="goal b">90 km Mont-Blanc<b>J-'+days(GOALS.dmb)+'</b></div><div class="goal c">Muscu cette sem.<b>'+gymThisWeek()+'</b></div>';
+ const days=d=>Math.ceil((new Date(d+'T12:00')-new Date(todayISO+'T12:00'))/864e5),pp=planProgress(),s0='2026-12-21';
+ const p10=pp?Math.max(0,Math.min(100,(pp.wk-1)/pp.tot*100)):0,pmb=Math.max(0,Math.min(100,(new Date(todayISO)-new Date(s0))/(new Date(GOALS.dmb)-new Date(s0))*100));
+ $('goals').innerHTML='<div class="goal"><div class="row"><b>10 km sub 40</b><span class="muted" style="font-size:13px">'+GOALS.race10+'</span></div><div class="bar"><i style="width:'+p10+'%;background:var(--iv)"></i></div></div>'+
+  '<div class="goal"><div class="row"><b>90 km du Mont-Blanc</b><span class="muted" style="font-size:13px">J-'+days(GOALS.dmb)+' · 25 juin</span></div><div class="bar"><i style="width:'+pmb+'%"></i></div></div>';
 }
 const monday=iso=>{const x=new Date(iso.slice(0,10)+'T12:00');x.setDate(x.getDate()-((x.getDay()+6)%7));return localISO(x)};
-const gymThisWeek=()=>allActs().filter(a=>kind(a)==='gym'&&monday(a.d)===monday(todayISO)).length;
+const vo2=()=>{const w=D?D.wellness:[];for(let i=w.length-1;i>=0;i--)if(w[i].vo2max)return w[i].vo2max;return null};
+
+// ---------- zones: pace from recent interval reps, HR from intervals.icu thresholds ----------
+function zones(){
+ const A=allActs(),reps=A.flatMap(a=>(a.reps||[]).filter(r=>typeof r==='object'&&r.t>0&&r.m>0));
+ // each rep gives a VMA estimate: short reps are run above VMA, long ones below
+ const est=reps.map(r=>r.m/r.t*3.6/(r.t<=75?1.06:r.t<=150?1.03:r.t<=330?0.97:0.92)).sort((a,b)=>b-a);
+ if(est.length<4)return null;
+ const vma=est[Math.floor(est.length*0.2)]; // 80th percentile: best efforts without the single outlier
+ const L=A.filter(a=>a.lthr).sort((p,q)=>p.d<q.d?-1:1).pop()||{},sv2=L.lthr||183,max=L.hrmax||202,rest=S.lr?S.lr.rhr:50;
+ const sv1=Math.round(rest+0.72*(max-rest)),p=x=>fmt(3600/(vma*x)),hr=(a,b)=>a?Math.min(a,max)+'–'+Math.min(b,max):'< '+b;
+ return{vma,n:reps.length,sv1,sv2,max,ten:10000/(vma*0.9/3.6),rows:[
+  ['Z1 · Récup',p(0.62)+' et +',hr(0,sv1-15)],
+  ['Z2 · Footing',p(0.72)+'–'+p(0.62),hr(sv1-15,sv1)],
+  ['SV1',p(0.75),hr(sv1-3,sv1+3)],
+  ['Z3 · Tempo',p(0.84)+'–'+p(0.76),hr(sv1,sv2-6)],
+  ['SV2 · Seuil',p(0.89)+'–'+p(0.85),hr(sv2-5,sv2+2)],
+  ['Z4 · Allure 10 km',p(0.95)+'–'+p(0.89),hr(sv2,sv2+7)],
+  ['Z5 · VMA',p(1.05)+'–'+p(0.95),hr(sv2+5,max)]]}
+}
+const zonesText=()=>{const z=zones();return z?'VMA estimée '+z.vma.toFixed(1)+' km/h ('+fmt(3600/z.vma)+'/km) sur '+z.n+' répétitions. SV1 ~'+z.sv1+' bpm, SV2 (seuil) '+z.sv2+' bpm. Zones (allure min/km ; FC) : '+z.rows.map(r=>r[0]+' '+r[1]+' ; '+r[2]).join(' | '):'Zones : pas assez de répétitions pour estimer la VMA.'};
+
+// ---------- plan helpers ----------
+const isPlan=e=>(e.ext||'').startsWith('plan-');
+function planProgress(){const p=allEvs().filter(isPlan).map(e=>e.d.slice(0,10)).sort();if(!p.length)return null;
+ const w0=monday(p[0]),wk=d=>Math.round((new Date(monday(d)+'T12:00')-new Date(w0+'T12:00'))/6048e5)+1;return{wk:wk(todayISO),tot:wk(p[p.length-1]),start:p[0],last:p[p.length-1]}}
+const abbr=n=>(n||'').replace(/^TEST.*/i,'Test').replace(/^Sortie longue.*/,'SL').replace(/^(VMA|Rappel).*/,'VMA').replace(/^Seuil.*/,'Seuil').replace(/^Tempo.*/,'Tempo').replace(/^4×4.*/,'4×4').replace(/^Footing \+.*/,'LD').replace(/^Footing.*/,'Foot').replace(/^Allure.*/,'Spé').replace(/^Activation.*/,'Activ.');
+// planned "N × X m|km|min à M:SS/km" vs the reps actually run that day
+function vsPlan(e,acts){const m=(e.desc||'').match(/(\d+) × (\d+) (m|km|min) à (\d):(\d\d)\/km/);if(!m)return'';
+ const n=+m[1],v=+m[2],u=m[3],tgt=+m[4]*60+ +m[5],len=u==='km'?v*1000:v;
+ const reps=acts.flatMap(a=>a.reps||[]).filter(r=>u==='min'?Math.abs(r.t-v*60)<=v*15:Math.abs(r.m-len)<=len*.25);
+ if(!reps.length)return'';const avg=reps.reduce((s,r)=>s+r.t/r.m*1000,0)/reps.length,dl=Math.round(avg-tgt);
+ return 'Cible '+m[4]+':'+m[5]+'/km · fait '+fmt(avg)+'/km en moyenne sur '+reps.length+'/'+n+' reps ('+(dl>0?'+':'')+dl+' s/km)'}
 
 // ---------- calendar ----------
 const allActs=()=>{const m={};(D?D.activities:[]).forEach(a=>m[a.id]=a);Object.values(extraActs).forEach(a=>m[a.id]=a);return Object.values(m)};
@@ -97,8 +171,8 @@ function renderCal(){
  for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const iso=localISO(d);if(i>=35&&d.getMonth()!==m)break;
   const da=acts.filter(a=>a.d.slice(0,10)===iso),de=evs.filter(e=>e.d.slice(0,10)===iso);
   s+='<button type="button" class="day'+(d.getMonth()!==m?' out':'')+(iso===todayISO?' today':'')+'" data-d="'+iso+'" aria-pressed="'+(iso===selDay)+'" aria-label="'+esc(fr(iso,{weekday:'long',day:'numeric',month:'long'}))+'"><span class="n">'+d.getDate()+'</span>'+
-   da.map(a=>'<span class="pill '+kind(a)+'">'+esc(kind(a)==='gym'?label(a):kind(a)==='other'?label(a):Math.round(a.km)+' km')+'</span>').join('')+
-   de.map(e=>'<span class="pill plan">'+esc(e.name||e.type)+'</span>').join('')+'</button>'}
+   da.map(a=>'<span class="pill '+kind(a)+'">'+esc(kind(a)==='other'?label(a):Math.round(a.km)+'k')+'</span>').join('')+
+   de.map(e=>'<span class="pill plan">'+esc(abbr(e.name||e.type))+'</span>').join('')+'</button>'}
  $('cal').innerHTML=s;
  $('cal').querySelectorAll('.day').forEach(x=>x.onclick=()=>{selDay=x.dataset.d;renderCal()});
  renderDay();
@@ -106,7 +180,7 @@ function renderCal(){
 function renderDay(){
  $('dayT').textContent=fr(selDay,{weekday:'long',day:'numeric',month:'long'});
  const L=$('dayL');L.innerHTML='';
- const items=allActs().filter(a=>a.d.slice(0,10)===selDay).map(a=>['Fait · '+actLine(a),a.note||(a.iv?a.iv.join(' · '):'')]).concat(allEvs().filter(e=>e.d.slice(0,10)===selDay).map(e=>['Prévu · '+(e.name||e.type)+(e.min?' · '+e.min+' min':''),e.desc||'']));
+ const items=allActs().filter(a=>a.d.slice(0,10)===selDay).map(a=>['Fait · '+actLine(a),a.note||(a.iv?a.iv.join(' · '):'')]).concat(allEvs().filter(e=>e.d.slice(0,10)===selDay).map(e=>{const c=vsPlan(e,allActs().filter(a=>a.d.slice(0,10)===selDay));return['Prévu · '+(e.name||e.type)+(e.min?' · '+e.min+' min':''),(c?c+'\n\n':'')+(e.desc||'')]}));
  if(!items.length){const p=document.createElement('p');p.className='muted';p.style.margin='0';p.textContent='Rien ce jour-là.';L.appendChild(p)}
  items.forEach(([t,dsc])=>{const d=document.createElement('div');d.className='it';const b=document.createElement('b');b.textContent=t;d.appendChild(b);if(dsc){const p=document.createElement('p');p.textContent=dsc;d.appendChild(p)}L.appendChild(d)});
 }
@@ -122,7 +196,7 @@ function chart(id,W,series,opt){
   const X=i=>p+i*(w-2*p)/Math.max(1,W.length-1),Y=v=>h-p-(v-lo)/(hi-lo||1)*(h-2*p);let s='';
   if(opt.band)s+='<rect x="'+p+'" width="'+(w-2*p)+'" y="'+Y(opt.band.m+opt.band.sd)+'" height="'+(Y(opt.band.m-opt.band.sd)-Y(opt.band.m+opt.band.sd))+'" fill="currentColor" opacity=".09"/>';
   for(const se of series){
-   if(se.bar){const bw=Math.max(3,(w-2*p)/W.length-3);W.forEach((x,i)=>{if(x[se.k]!=null)s+='<rect x="'+(X(i)-bw/2)+'" y="'+Y(x[se.k])+'" width="'+bw+'" height="'+(Y(lo)-Y(x[se.k]))+'" rx="2" fill="'+(x[se.k]<6?'var(--acc)':se.c)+'"/>'})}
+   if(se.bar){const bw=Math.max(3,(w-2*p)/W.length-3);W.forEach((x,i)=>{if(x[se.k]!=null)s+='<rect x="'+(X(i)-bw/2)+'" y="'+Y(x[se.k])+'" width="'+bw+'" height="'+(Y(lo)-Y(x[se.k]))+'" rx="2" fill="'+(opt.low&&x[se.k]<opt.low?'var(--iv)':se.c)+'"/>'})}
    else{const d=W.map((x,i)=>x[se.k]==null?null:[X(i),Y(x[se.k])]).filter(Boolean).map((q,j)=>(j?'L':'M')+q[0].toFixed(1)+','+q[1].toFixed(1)).join('');s+='<path d="'+d+'" fill="none" stroke="'+se.c+'" stroke-width="2.5" stroke-linejoin="round"/>'}
   }
   s+='<line id="'+id+'X" y1="'+p+'" y2="'+(h-p)+'" stroke="currentColor" opacity="0"/>';svg.innerHTML=s;svg._X=X;svg._p=p;svg._w=w};
@@ -137,28 +211,36 @@ function drawCharts(){
  if(S.ls)$('sleepBig').innerHTML=String(S.ls.sleepH).replace('.',',')+' h <small>· moyenne '+S.s.m.toFixed(1).replace('.',',')+' h</small>';
  if(S.lr)$('rhrBig').innerHTML=S.lr.rhr+' bpm <small>· moyenne '+Math.round(S.r.m)+'</small>';
  if(S.ll)$('loadBig').innerHTML=Math.round(S.ll.ctl)+' <small>forme · fatigue '+Math.round(S.ll.atl)+'</small>';
- chart('hrvChart',W,[{k:'hrv',c:'var(--band2)',label:'HRV',u:' ms'}],{band:S.h});
- chart('sleepChart',W,[{k:'sleepH',c:'var(--band2)',label:'Sommeil',u:' h',bar:1}],{zero:1});
- chart('rhrChart',W,[{k:'rhr',c:'var(--band2)',label:'FC repos',u:' bpm'}],{band:S.r});
- chart('loadChart',W,[{k:'ctl',c:'var(--band2)',label:'Forme'},{k:'atl',c:'var(--acc)',label:'Fatigue'}],{zero:1});
+ chart('hrvChart',W,[{k:'hrv',c:'var(--accd)',label:'HRV',u:' ms'}],{band:S.h});
+ chart('sleepChart',W,[{k:'sleepH',c:'var(--run)',label:'Sommeil',u:' h',bar:1}],{zero:1,low:6});
+ chart('rhrChart',W,[{k:'rhr',c:'var(--accd)',label:'FC repos',u:' bpm'}],{band:S.r});
+ chart('loadChart',W,[{k:'ctl',c:'var(--accd)',label:'Forme'},{k:'atl',c:'var(--iv)',label:'Fatigue'}],{zero:1});
+ const V=W.filter(x=>x.vo2max);if(V.length){$('vo2Big').innerHTML=V[V.length-1].vo2max+' <small>ml/kg/min · '+(V.length>1?(V[V.length-1].vo2max-V[0].vo2max>=0?'+':'')+(V[V.length-1].vo2max-V[0].vo2max)+' depuis le '+esc(fr(V[0].d)):'')+'</small>';chart('vo2Chart',V,[{k:'vo2max',c:'var(--accd)',label:'VO2 max'}],{})}
+ const K=[];for(let i=7;i>=0;i--){const m=addDays(monday(todayISO),-7*i);K.push({d:m,km:r1(allActs().filter(a=>a.type==='Run'&&monday(a.d)===m).reduce((s,a)=>s+a.km,0))})}
+ $('kmBig').innerHTML=String(K[7].km).replace('.',',')+' km <small>cette semaine'+(()=>{const p=K.slice(0,7).filter(x=>x.km>0);return p.length?' · moy. '+(p.reduce((s,x)=>s+x.km,0)/p.length).toFixed(0)+' km':''})()+'</small>';chart('kmChart',K,[{k:'km',c:'var(--run)',label:'Semaine',u:' km',bar:1}],{zero:1});
+ const z=zones();$('zones').innerHTML=z?'<h3>Tes zones (estimées)</h3><div class="big">'+z.vma.toFixed(1).replace('.',',')+' <small>km/h de VMA · 10 km estimé ~'+fmt(z.ten)+'</small></div><table class="zt"><tr><th>Zone</th><th>Allure /km</th><th>FC</th></tr>'+z.rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td>'+esc(r[2])+'</td></tr>').join('')+'</table><p class="src">VMA estimée sur tes '+z.n+' dernières répétitions de fractionné, mise à jour à chaque séance. SV2 = FC seuil d\'intervals.icu, SV1 = 72 % de ta FC de réserve. Estimations : un test d\'effort reste plus précis.</p>':'<h3>Tes zones</h3><p class="muted">Pas encore assez de fractionné enregistré pour estimer tes allures.</p>';
+ const LBL={hrv:'HRV (ms)',rhr:'FC repos (bpm)',sleepH:'Sommeil (h)',sleepScore:'Score sommeil',sleepQuality:'Qualité sommeil',avgSleepingHR:'FC nuit (bpm)',ctl:'Forme (CTL)',atl:'Fatigue (ATL)',rampRate:'Progression charge',vo2max:'VO2 max',spO2:'SpO2 (%)',respiration:'Respiration (/min)',steps:'Pas',stress:'Stress',readiness:'Readiness',weight:'Poids (kg)',soreness:'Courbatures',fatigue:'Fatigue ressentie',mood:'Humeur',motivation:'Motivation',injury:'Blessure',hrvSDNN:'HRV SDNN',baevskySI:'Indice de stress'};
+ $('allT').innerHTML='<tr><th>Mesure</th><th>Dernière valeur</th><th>Date</th></tr>'+Object.keys(LBL).map(k=>{for(let i=W.length-1;i>=0;i--)if(W[i][k]!=null)return'<tr><td>'+LBL[k]+'</td><td>'+esc(W[i][k])+'</td><td>'+esc(fr(W[i].d))+'</td></tr>';return''}).join('');
  const B=D.best||{},t=240,pk=d=>B[d]/(d/1000);
- const rows=[['Objectif sub 40',t,'var(--acc)']].concat([['400','Meilleur 400 m'],['1000','Meilleur 1 km'],['5000','Meilleur 5 km']].filter(r=>B[r[0]]).map(r=>[r[1],pk(r[0]),'var(--band2)']));
- $('gap').innerHTML='<h3>Allure au km</h3>'+rows.map(r=>'<div class="r"><span>'+esc(r[0])+'</span><div class="t"><i style="width:'+Math.min(100,t/r[1]*100)+'%;background:'+r[2]+'"></i></div><b>'+Math.floor(r[1]/60)+':'+pad(Math.round(r[1]%60))+'</b></div>').join('')+(B['1000']?'<p class="src">Meilleurs efforts sur 90 jours, fractionnés compris. Ton meilleur 1 km projette environ '+Math.round(B['1000']*Math.pow(10,1.06)/60)+' min sur 10 km.</p>':'');
+ const rows=[['Objectif sub 40',t,'var(--iv)']].concat([['400','Meilleur 400 m'],['1000','Meilleur 1 km'],['5000','Meilleur 5 km']].filter(r=>B[r[0]]).map(r=>[r[1],pk(r[0]),'var(--run)']));
+ $('gap').innerHTML='<h3>Allure au km</h3>'+rows.map(r=>'<div class="r"><span>'+esc(r[0])+'</span><div class="t"><i style="width:'+Math.min(100,t/r[1]*100)+'%;background:'+r[2]+'"></i></div><b>'+fmt(r[1])+'</b></div>').join('')+(B['1000']?'<p class="src">Meilleurs efforts continus sur 90 jours, mesurés par intervals.icu. Tes répétitions de fractionné, plus rapides, sont dans le calendrier.</p>':'');
 }
 
 // ---------- coach hand-off ----------
 function ctx(){
  const W=D?D.wellness:[],A=allActs().filter(a=>a.d.slice(0,10)>=addDays(todayISO,-28)).sort((p,q)=>p.d<q.d?-1:1),P=allEvs().filter(e=>e.d.slice(0,10)>=todayISO&&e.d.slice(0,10)<=addDays(todayISO,7));
- return 'Tu es mon coach d\'endurance et de musculation. Réponds en français, tutoiement, concret et bref.\n'+
- 'Objectifs : 10 km en moins de 40 min vers le '+GOALS.d10+' (date estimée), puis le 90 km du Mont-Blanc fin juin 2027 (~6000 m D+). Je veux aussi être musclé et esthétique (Push/Pull/Legs à la maison).\n'+
- 'Matériel UNIQUEMENT : 2 haltères de 12 kg, un kettlebell, des élastiques, une barre de traction. Charges légères : séries proches de l\'échec, tempo lent, unilatéral.\n'+
- 'Règles : jamais deux séances intenses de suite ; HRV sous la normale, FC repos au-dessus ou sommeil < 6 h → facile ou repos ; Legs jamais la veille d\'un fractionné ; 80 % du volume en facile. Sois honnête si l\'objectif est trop ambitieux. Douleur qui dure → kiné.\n'+
- 'Montre : Garmin Forerunner 255. FC seuil 183, FC max 202.\n'+
- 'IMPORTANT : l\'allure moyenne d\'une séance de fractionné inclut échauffement et récupérations, elle ne dit rien de mon niveau. Juge mon niveau sur les répétitions (reps : distance@allure) et les meilleurs efforts.\n'+
- 'Aujourd\'hui : '+todayISO+'. Normale HRV '+Math.round(S.h?S.h.m:0)+' ± '+Math.round(S.h?S.h.sd:0)+' ms, FC repos moyenne '+Math.round(S.r?S.r.m:0)+'.\n'+
- 'Récupération 14 j (JSON) : '+JSON.stringify(W.slice(-14))+'\n'+
- 'Séances 4 semaines (JSON ; gym = muscu, iv = blocs détectés) : '+JSON.stringify(A.map(a=>({d:a.d.slice(0,10),k:label(a),km:a.km||undefined,min:a.min,hr:a.hr||undefined,dplus:a.dplus||undefined,iv:a.iv||undefined,reps:a.reps||undefined,note:a.note||undefined})))+'\n'+
- 'Prévu 7 j (JSON) : '+JSON.stringify(P.map(e=>({d:e.d.slice(0,10),n:e.name,desc:e.desc})))+'\n'+
+ const rec=$('recH').value.trim(),feel=$('feel').value;
+ return 'Tu es mon coach de course à pied. Réponds en français, tutoiement, concret et bref. Course à pied uniquement : je gère le renfo seul.\n'+
+ 'Objectifs : 10 km en moins de 40 min, course en février-mars (date pas encore fixée), test chrono prévu le '+GOALS.d10+'. Puis le 90 km du Mont-Blanc le '+GOALS.dmb+' (92 km, 6330 m D+, départ 4h45) : on augmentera le volume après février.\n'+
+ 'Règles : jamais deux séances intenses de suite ; HRV sous ma normale, FC repos au-dessus, sommeil court ou temps de récup montre élevé → facile ou repos ; 80 % du volume en facile. Sois honnête si l\'objectif est trop ambitieux. Douleur qui dure → kiné.\n'+
+ 'Gabarit : '+ATHLETE.cm+' cm, '+((()=>{const w=(D?D.wellness:[]).filter(x=>x.weight);return w.length?w[w.length-1].weight:ATHLETE.kg})())+' kg. Homme.\n'+
+ 'Montre : Garmin Forerunner 255. VO2 max montre : '+(vo2()||'inconnue')+'.\n'+zonesText()+'\n'+
+ 'IMPORTANT : l\'allure moyenne d\'une séance de fractionné inclut échauffement et récupérations. Juge mon niveau sur les répétitions (reps : distance@allure) et les meilleurs efforts.\n'+
+ 'Aujourd\'hui : '+todayISO+'. Normale HRV '+Math.round(S.h?S.h.m:0)+' ± '+Math.round(S.h?S.h.sd:0)+' ms, FC repos moyenne '+Math.round(S.r?S.r.m:0)+', sommeil moyen '+(S.s?S.s.m.toFixed(1):'?')+' h.\n'+
+ 'Ce matin, selon moi : temps de récupération affiché par la montre = '+(rec?rec+' h':'non renseigné')+' ; ressenti = '+(feel||'non renseigné')+'.\n'+
+ 'Récupération et forme 14 j (JSON : hrv, rhr = FC repos, sleepH, ctl = forme, atl = fatigue, plus tout ce que la montre fournit) : '+JSON.stringify(W.slice(-14))+'\n'+
+ 'Séances 4 semaines (JSON ; iv = blocs détectés, reps = répétitions, tz = secondes par zone FC, int = intensité, load = charge) : '+JSON.stringify(A.map(a=>({d:a.d.slice(0,10),k:label(a),km:a.km||undefined,min:a.min,hr:a.hr||undefined,load:a.load||undefined,int:a.int||undefined,dplus:a.dplus||undefined,tz:a.tz||undefined,iv:a.iv||undefined,reps:a.reps?a.reps.map(r=>typeof r==='string'?r:r.m+'m@'+fmt(r.t/r.m*1000)+'/km'+(r.hr?' '+r.hr+'bpm':'')):undefined,note:a.note||undefined})))+'\n'+
+ 'Plan prévu 7 j (JSON) : '+JSON.stringify(P.map(e=>({d:e.d.slice(0,10),n:e.name,desc:e.desc})))+'\n'+
  'Meilleurs efforts course 90 j (secondes) : '+JSON.stringify(D?D.best:{})+'\n';
 }
 async function handoff(text){
@@ -166,35 +248,30 @@ async function handoff(text){
  catch(e){$('askMsg').textContent='Copie impossible ici.';return}
  location.href='https://claude.ai/new';
 }
-$('askPlan').onclick=()=>handoff(ctx()+'\nPropose LA séance du jour (en tenant compte de ce qui est prévu). Donne la durée, les étapes avec allures min/km ou FC, ou séries × reps et tempo, et 2 phrases de pourquoi qui citent mes chiffres.');
+$('askPlan').onclick=()=>handoff(ctx()+'\nRegarde la séance prévue aujourd\'hui et dis-moi si je la fais telle quelle, si je l\'adapte ou si je la remplace, au vu de TOUTES mes données (HRV, FC repos, sommeil, VO2 max, temps de récup montre, ressenti, charge et séances récentes). Donne la séance finale : durée, étapes avec allures min/km ou FC, et 2 phrases de pourquoi qui citent mes chiffres.');
 $('ask').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value.trim();if(q)handoff(ctx()+'\nMa question : '+q)});
 
-// ---------- strength log → intervals.icu manual activity ----------
-let gymType='Push';$('gymDate').value=todayISO;$('gymDate').max=todayISO;
-document.querySelectorAll('#gymType button').forEach(x=>x.onclick=()=>{gymType=x.dataset.p;document.querySelectorAll('#gymType button').forEach(y=>y.setAttribute('aria-pressed',y===x))});
-$('gym').addEventListener('submit',async e=>{e.preventDefault();if(!cfg){$('gymMsg').textContent='Connecte intervals.icu dans Réglages.';return}
- const d=$('gymDate').value||todayISO,min=Math.max(5,Math.min(240,+$('gymMin').value||45)),btn=e.submitter||$('gym').querySelector('[type=submit]');
- btn.disabled=true;$('gymMsg').textContent='Enregistrement…';
- try{const a=await api('/activities/manual',cfg,{method:'POST',body:JSON.stringify({type:'WeightTraining',name:gymType,start_date_local:d+'T18:00:00',moving_time:min*60,description:$('gymNote').value.trim()||undefined,external_id:'ppl-'+d+'-'+gymType})});
-  if(a&&a.id)extraActs[a.id]=mapAct({...a,type:'WeightTraining',name:gymType,start_date_local:d+'T18:00:00',moving_time:min*60,description:$('gymNote').value.trim()});
-  $('gymMsg').textContent=gymType+' du '+fr(d)+' enregistré.';$('gymNote').value='';renderToday();renderGoals()}
- catch(err){$('gymMsg').textContent=err.message}
- finally{btn.disabled=false}
-});
+// ---------- app icon (iOS reads apple-touch-icon only when the app is added to the home screen) ----------
+const ICONS=['montblanc','noir1','noir2','noir3','noir4','pastel1','pastel4','pastel5'];
+function setIcon(n){if(!ICONS.includes(n))n='montblanc';document.querySelector('link[rel=apple-touch-icon]').href='icons/'+n+'-180.png';put('icon',n);$('icons').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.i===n))}
+$('icons').innerHTML=ICONS.map(n=>'<button type="button" data-i="'+n+'" aria-label="Icône '+n+'"><img src="icons/'+n+'-180.png" alt=""></button>').join('');
+$('icons').querySelectorAll('button').forEach(b=>b.onclick=()=>setIcon(b.dataset.i));setIcon(get('icon'));
 
 // ---------- settings ----------
 $('cfg').addEventListener('submit',async e=>{e.preventDefault();const c={id:$('aid').value.replace(/\s/g,'').toLowerCase(),key:$('akey').value.replace(/\s/g,'')};$('setupMsg').textContent='Connexion…';
  try{D=await load(c);cfg=c;put(KS,c);put(KC,D);$('akey').value='';$('setupMsg').textContent='Connecté ('+c.id+'). Ta clé reste sur ce téléphone.';render();show('today')}catch(err){$('setupMsg').textContent=err.message}});
-$('wipe').onclick=()=>{[KS,KC,'icu-cache','icu-cfg','ppl-log'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});location.reload()};
+$('wipe').onclick=()=>{[KS,KC,'icu-cache','icu-cfg'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});location.reload()};
 
 // ---------- boot: cached data first, then live ----------
 (async()=>{
  D=get(KC);if(D)render();
- if(!cfg){$('headline').textContent='Connecte intervals.icu';show('set');return}
+ if(!cfg){$('readyT').textContent='Non connecté';show('set');return}
  $('aid').value=cfg.id;$('setupMsg').textContent='Connecté ('+cfg.id+'). Ta clé reste sur ce téléphone.';
  try{D=await load(cfg);put(KC,D);render()}
  catch(err){$('pulled').textContent=(D?'Hors ligne · données de '+new Date(D.pulled).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'. ':'')+err.message}
 })();
-document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&cfg&&D&&Date.now()-new Date(D.pulled)>15*60e3){try{D=await load(cfg);put(KC,D);render()}catch(e){}}});
+// live data on every open, including when the app comes back from the background
+const refresh=async()=>{if(document.visibilityState==='visible'&&cfg&&D&&Date.now()-new Date(D.pulled)>60e3){$('pulled').textContent='Mise à jour…';try{D=await load(cfg);put(KC,D);render()}catch(e){$('pulled').textContent='Hors ligne · '+e.message}}};
+document.addEventListener('visibilitychange',refresh);addEventListener('pageshow',refresh);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Training 2027</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src https://intervals.icu; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src https://intervals.icu; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src https://www.instagram.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/proA-180.png">
@@ -150,7 +150,7 @@ button.link{background:none;min-height:32px;padding:0;color:var(--accd);font-siz
 </section>
 
 <style>
-.reel{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.reel{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}.rthumb{display:grid;place-items:center;width:72px;height:96px;border-radius:10px;overflow:hidden;background:var(--fill);position:relative;color:var(--mute);text-decoration:none;font-size:22px}.rthumb iframe{position:absolute;left:0;top:-22px;width:326px;height:560px;border:0;transform:scale(.221);transform-origin:0 0;pointer-events:none}.rrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.rprev{width:100%;height:560px;border:0;border-radius:12px;margin-top:10px;background:var(--fill)}#rCancel[hidden]{display:none}
 .reel b{display:block;font-size:15px}.reel.pick{background:var(--fill);border-radius:12px;padding:10px;border-color:transparent}
 .rb{min-height:38px;padding:0 12px;border-radius:10px;font-size:14px;font-weight:600;background:var(--fill);color:var(--ink);text-decoration:none;display:inline-flex;align-items:center}
 .rb.x{color:var(--mute);padding:0 10px}.reel.pick .rb{background:var(--card)}.chips3{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.chips3 button{min-height:34px;font-size:13px;padding:0 12px;border-radius:999px}.chips3 button[aria-pressed=true]{background:var(--acc);color:var(--accink)}
@@ -159,17 +159,12 @@ button.link{background:none;min-height:32px;padding:0;color:var(--accd);font-siz
   <h1>Renfo</h1>
   <div class="card"><h3>Ajouter un reel</h3><p class="src" style="margin:4px 0 10px">Dans Instagram : Partager → Copier le lien, puis colle-le ici. Seul le lien est gardé, sur ce téléphone.</p>
     <form id="rAdd" style="display:grid;gap:8px"><input id="rUrl" type="url" inputmode="url" placeholder="https://www.instagram.com/reel/…" autocapitalize="off" autocorrect="off" spellcheck="false" required>
-      <input id="rName" placeholder="Nom (ex. Pompes + dips 15 min)"><select id="rCat"></select><button class="main" type="submit">Ajouter</button></form>
+      <input id="rName" placeholder="Nom (ex. Pompes + dips 15 min)"><select id="rCat"></select><button class="main" type="submit" id="rSubmit">Ajouter</button><button type="button" id="rCancel" hidden>Annuler</button></form>
     <p class="msg" id="rMsg" style="margin:8px 0 0"></p></div>
   <div class="card"><div class="row"><h3>Ma bibliothèque</h3><span class="src" id="rCount"></span></div>
     <div class="chips3" id="rFilter"></div>
     <button type="button" id="rRand" style="width:100%;margin-top:10px">Choisis pour moi</button>
-    <div id="rList" style="margin-top:6px"></div>
-    <p class="src" style="margin:10px 0 0">« Fait » note la séance du jour dans intervals.icu, le coach la voit.</p></div>
-  <details class="card"><summary style="font-weight:700">Sauvegarder ou importer ma liste</summary>
-    <p class="src">La liste vit dans ce téléphone : copie-la de temps en temps dans tes Notes, et recolle-la ici si tu réinstalles l'app.</p>
-    <button type="button" id="rExport" style="width:100%">Copier ma liste</button>
-    <textarea id="rJson" rows="3" placeholder="Colle une liste copiée" style="margin-top:8px"></textarea><button type="button" id="rImport" style="width:100%;margin-top:8px">Importer</button></details>
+    <div id="rList" style="margin-top:6px"></div></div>
 </section>
 
 <section class="view" id="v-set">

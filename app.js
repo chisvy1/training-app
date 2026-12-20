@@ -302,21 +302,28 @@ function renderReels(){
  const list=reels.filter(r=>!rCat||r.c===rCat);$('rCount').textContent=list.length+' séance'+(list.length>1?'s':'');
  const L=$('rList');L.innerHTML='';if(!list.length){L.innerHTML='<p class="muted" style="margin:8px 0 0">Aucun reel pour l\'instant. Colle un lien ci-dessus.</p>';return}
  list.forEach(r=>{const d=document.createElement('div');d.className='reel'+(r.id===rPick?' pick':'');
+  // thumbnail: Instagram's own embed, shrunk and cropped to the video (no download, no API key)
+  const th=document.createElement('a');th.href=r.u;th.target='_blank';th.rel='noopener noreferrer';th.className='rthumb';th.setAttribute('aria-label','Ouvrir '+r.n);
+  const emb=embedUrl(r.u);if(emb){const f=document.createElement('iframe');f.src=emb;f.loading='lazy';f.tabIndex=-1;f.setAttribute('aria-hidden','true');f.setAttribute('sandbox','allow-scripts allow-same-origin');th.append(f)}else th.textContent='▶';
   const t=document.createElement('div');const b=document.createElement('b');b.textContent=r.n;const m=document.createElement('span');m.className='src';m.textContent=r.c+(r.last?' · fait le '+fr(r.last):'');t.append(b,m);
-  const a=document.createElement('a');a.href=r.u;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Ouvrir';a.className='rb';
-  const f=document.createElement('button');f.type='button';f.textContent=renfoToday(r.n)?'✓ Fait':'Fait';f.className='rb';f.onclick=async()=>{f.disabled=true;await toggleRenfo(r.n,$('rMsg'),r.u);if(renfoToday(r.n)){r.last=todayISO;put(KR,reels)}renderReels()};
-  const x=document.createElement('button');x.type='button';x.textContent='✕';x.className='rb x';x.setAttribute('aria-label','Supprimer '+r.n);x.onclick=()=>{reels=reels.filter(y=>y!==r);put(KR,reels);renderReels()};
-  d.append(t,a,f,x);L.append(d)})
+  const row=document.createElement('div');row.className='rrow';const btn=(l,fn,cls)=>{const x=document.createElement('button');x.type='button';x.textContent=l;x.className='rb'+(cls?' '+cls:'');x.onclick=fn;row.append(x);return x};
+  const a=document.createElement('a');a.href=r.u;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Ouvrir';a.className='rb';row.append(a);
+  btn('Modifier',()=>{rEdit=r.id;$('rUrl').value=r.u;$('rName').value=r.n;$('rCat').value=r.c;$('rSubmit').textContent='Enregistrer les modifications';$('rCancel').hidden=false;$('rAdd').scrollIntoView({block:'center'})});
+  btn('✕',()=>{if(rEdit===r.id)endEdit();reels=reels.filter(y=>y!==r);put(KR,reels);renderReels()},'x').setAttribute('aria-label','Supprimer '+r.n);
+  t.append(row);d.append(th,t);L.append(d)})
 }
-let rPick=null;
+let rPick=null,rEdit=null;
+// Instagram post/reel links have an /embed/ page we can show in a frame
+const embedUrl=u=>{try{const x=new URL(u),m=x.pathname.match(/^\/(reel|reels|p|tv)\/([\w-]+)/);return /(^|\.)instagram\.com$/.test(x.hostname)&&m?'https://www.instagram.com/'+(m[1]==='reels'?'reel':m[1])+'/'+m[2]+'/embed/':null}catch(e){return null}};
+function endEdit(){rEdit=null;$('rSubmit').textContent='Ajouter';$('rCancel').hidden=true;$('rUrl').value='';$('rName').value=''}
+$('rCancel').onclick=endEdit;
 $('rAdd').addEventListener('submit',e=>{e.preventDefault();const u=$('rUrl').value.trim(),n=$('rName').value.trim();
  if(!okUrl(u)){$('rMsg').textContent='Colle un lien qui commence par https://';return}
- reels.unshift({id:Date.now(),u,n:n||'Séance '+(reels.length+1),c:$('rCat').value});put(KR,reels);$('rUrl').value='';$('rName').value='';$('rMsg').textContent='Ajouté.';renderReels()});
+ const it=reels.find(r=>r.id===rEdit);if(it){it.u=u;it.n=n||it.n;it.c=$('rCat').value;$('rMsg').textContent='Modifié.'}else{reels.unshift({id:Date.now(),u,n:n||'Séance '+(reels.length+1),c:$('rCat').value});$('rMsg').textContent='Ajouté.'}
+ put(KR,reels);endEdit();renderReels()});
 $('rRand').onclick=()=>{const list=reels.filter(r=>!rCat||r.c===rCat);if(!list.length)return;
  // favour the ones done least recently
  const p=list.slice().sort((a,b)=>(a.last||'')<(b.last||'')?-1:1).slice(0,Math.max(1,Math.ceil(list.length/2)));rPick=p[Math.floor(Math.random()*p.length)].id;renderReels();$('rList').querySelector('.pick')?.scrollIntoView({block:'center'})};
-$('rExport').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(reels));$('rMsg').textContent='Liste copiée : garde-la dans tes Notes.'}catch(e){$('rMsg').textContent='Copie impossible ici.'}};
-$('rImport').onclick=()=>{try{const v=JSON.parse($('rJson').value);if(!Array.isArray(v))throw 0;const ok=v.filter(r=>r&&okUrl(r.u)&&typeof r.n==='string'&&CATS.includes(r.c));reels=ok.concat(reels.filter(r=>!ok.some(o=>o.u===r.u)));put(KR,reels);$('rJson').value='';$('rMsg').textContent=ok.length+' séances importées.';renderReels()}catch(e){$('rMsg').textContent='Liste invalide.'}};
 renderReels();
 
 // ---------- settings ----------

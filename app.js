@@ -13,7 +13,7 @@ const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return nul
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const KS='icu-cfg',KC='icu-cache2';
 const ATHLETE={cm:'175-176',kg:70}; // as told by the user; a weight logged in intervals.icu takes over
-const GOALS={race10:'fév.-mars · date à fixer',d10:'2027-02-06',dmb:'2027-06-25'}; // 10 km test (plan), 90 km du Mont-Blanc (official date)
+const GOALS={race10:'fév.-mars · date à fixer',d10:'2027-02-04',dmb:'2027-06-25'}; // 10 km test (plan), 90 km du Mont-Blanc (official date)
 
 // ---------- intervals.icu (key stays in this phone's storage) ----------
 const api=(path,c,opt)=>req('/athlete/'+encodeURIComponent(c.id)+path,c,opt);
@@ -24,6 +24,7 @@ async function req(path,c,opt={}){
 }
 const mapAct=x=>({lthr:x.lthr,hrmax:x.athlete_max_hr,reps:x.reps,tz:x.icu_hr_zone_times,int:x.icu_intensity,trimp:x.trimp,cad:x.average_cadence,id:x.id,d:x.start_date_local,type:x.type,name:x.name,km:r1((x.distance||0)/1000,2),min:r1((x.moving_time||0)/60),load:x.icu_training_load,hr:r1(x.average_heartrate,0),dplus:r1(x.total_elevation_gain,0),laps:x.icu_lap_count,iv:x.interval_summary,note:x.description});
 const mapEv=x=>({ext:x.external_id,id:x.id,d:x.start_date_local,cat:x.category,type:x.type,name:x.name,desc:x.description,min:x.moving_time?Math.round(x.moving_time/60):null});
+const mapW=x=>{const o={d:x.id,hrv:x.hrv,rhr:x.restingHR,sleepH:x.sleepSecs?r1(x.sleepSecs/3600):null,ctl:r1(x.ctl),atl:r1(x.atl)};WK.forEach(k=>{if(x[k]!=null)o[k]=x[k]});return o};
 // every wellness field Garmin/intervals.icu may fill; all go to the coach
 const WK=['vo2max','sleepScore','sleepQuality','avgSleepingHR','spO2','respiration','steps','stress','readiness','rampRate','weight','soreness','fatigue','mood','motivation','injury','hrvSDNN','baevskySI'];
 async function load(c){
@@ -35,13 +36,13 @@ async function load(c){
   x.reps=(iv.icu_intervals||[]).filter(i=>i.type==='WORK'&&i.distance>=100&&i.moving_time>=20&&i.moving_time<=900).slice(0,20).map(i=>({m:Math.round(i.distance),t:i.moving_time,hr:i.average_heartrate?Math.round(i.average_heartrate):undefined}))}catch(e){}}));
  const best={};if(pc&&pc.list&&pc.list[0]){const l=pc.list[0];l.distance.forEach((d,i)=>{const k=Math.round(d);if([400,1000,2000,3000,5000,10000].includes(k))best[k]=l.values[i]})}
  return{pulled:new Date().toISOString(),best,from,name:ath&&(ath.firstname||(ath.name||'').split(' ')[0])||'',
-  wellness:w.map(x=>{const o={d:x.id,hrv:x.hrv,rhr:x.restingHR,sleepH:x.sleepSecs?r1(x.sleepSecs/3600):null,ctl:r1(x.ctl),atl:r1(x.atl)};WK.forEach(k=>{if(x[k]!=null)o[k]=x[k]});return o}),
+  wellness:w.map(mapW),
   activities:a.map(mapAct).sort((p,q)=>p.d<q.d?-1:1),events:e.map(mapEv)};
 }
 
 // ---------- classification ----------
 const kind=a=>a.type==='Run'?(a.laps>=5?'iv':'run'):'other'; // many laps = interval session
-const label=a=>({iv:'Fractionné',run:'Course',other:{AlpineSki:'Ski',WeightTraining:'Muscu'}[a.type]||a.type})[kind(a)];
+const label=a=>({iv:'Fractionné',run:'Course',other:a.type==='WeightTraining'?(a.name||'Renfo'):{AlpineSki:'Ski'}[a.type]||a.type})[kind(a)];
 const actLine=a=>kind(a)==='other'?label(a)+' · '+Math.round(a.min)+' min':label(a)+' · '+a.km+' km · '+pace(a.min,a.km)+'/km · '+Math.round(a.min)+' min';
 
 let D=null,cfg=get(KS),cal=new Date(today.getFullYear(),today.getMonth(),1),selDay=todayISO;
@@ -82,7 +83,7 @@ function render(){
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{show('form');const c=$(b.dataset.go);if(c)setTimeout(()=>c.scrollIntoView({block:'start'}),50)});
  }
  $('pulled').textContent='Mis à jour '+new Date(D.pulled).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+' · Garmin via intervals.icu';
- renderToday();renderGoals();if($('v-cal').classList.contains('on'))renderCal();if($('v-form').classList.contains('on'))drawCharts();
+ renderToday();renderGoals();renderRenfo();if($('v-cal').classList.contains('on'))renderCal();if($('v-form').classList.contains('on'))drawCharts();
 }
 function renderToday(){
  const evs=allEvs().filter(e=>e.d.slice(0,10)===todayISO&&e.cat!=='NOTE'),done=allActs().filter(a=>a.d.slice(0,10)===todayISO);
@@ -171,7 +172,7 @@ function renderCal(){
  for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const iso=localISO(d);if(i>=35&&d.getMonth()!==m)break;
   const da=acts.filter(a=>a.d.slice(0,10)===iso),de=evs.filter(e=>e.d.slice(0,10)===iso);
   s+='<button type="button" class="day'+(d.getMonth()!==m?' out':'')+(iso===todayISO?' today':'')+'" data-d="'+iso+'" aria-pressed="'+(iso===selDay)+'" aria-label="'+esc(fr(iso,{weekday:'long',day:'numeric',month:'long'}))+'"><span class="n">'+d.getDate()+'</span>'+
-   da.map(a=>'<span class="pill '+kind(a)+'">'+esc(kind(a)==='other'?label(a):Math.round(a.km)+'k')+'</span>').join('')+
+   da.map(a=>'<span class="pill '+kind(a)+'">'+esc(a.type==='WeightTraining'?'Renfo':kind(a)==='other'?label(a):Math.round(a.km)+'k')+'</span>').join('')+
    de.map(e=>'<span class="pill plan">'+esc(abbr(e.name||e.type))+'</span>').join('')+'</button>'}
  $('cal').innerHTML=s;
  $('cal').querySelectorAll('.day').forEach(x=>x.onclick=()=>{selDay=x.dataset.d;renderCal()});
@@ -205,8 +206,22 @@ function chart(id,W,series,opt){
   const l=$(id+'X');if(l){l.setAttribute('x1',svg._X(i));l.setAttribute('x2',svg._X(i));l.setAttribute('opacity','.35')}
   tip.textContent=fr(W[i].d)+' · '+series.map(se=>se.label+' '+(W[i][se.k]??'—')+(se.u||'')).join(' · ')};
 }
+// ---------- history range for the Forme tab ----------
+let H=null,RANGE=42;
+const RANGES=[['6 sem.',42],['3 mois',91],['1 an',365],['Tout',3650]];
+async function setRange(d){RANGE=d;document.querySelectorAll('#range button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.d===d));
+ if(d<=42||!cfg){H=null;drawCharts();return}
+ $('rangeMsg').textContent='Chargement de l\'historique…';const from=addDays(todayISO,-d+1),q='?oldest='+from+'&newest='+todayISO;
+ try{const [w,a]=await Promise.all([api('/wellness'+q,cfg),api('/activities'+q,cfg)]);H={w:w.map(mapW),a:a.map(mapAct)};$('rangeMsg').textContent='';drawCharts()}
+ catch(e){$('rangeMsg').textContent=e.message}}
+$('range').innerHTML=RANGES.map(([l,d])=>'<button type="button" data-d="'+d+'" aria-pressed="'+(d===42)+'">'+l+'</button>').join('');
+$('range').querySelectorAll('button').forEach(b=>b.onclick=()=>setRange(+b.dataset.d));
+const LBL={hrv:'HRV (ms)',rhr:'FC repos (bpm)',sleepH:'Sommeil (h)',sleepScore:'Score sommeil',sleepQuality:'Qualité sommeil',avgSleepingHR:'FC nuit (bpm)',ctl:'Forme (CTL)',atl:'Fatigue (ATL)',rampRate:'Progression charge',vo2max:'VO2 max',spO2:'SpO2 (%)',respiration:'Respiration (/min)',steps:'Pas',stress:'Stress',readiness:'Readiness',weight:'Poids (kg)',soreness:'Courbatures',fatigue:'Fatigue ressentie',mood:'Humeur',motivation:'Motivation',injury:'Blessure',hrvSDNN:'HRV SDNN',baevskySI:'Indice de stress'};
 function drawCharts(){
- const W=D.wellness;
+ const W=H?H.w:D.wellness,AC=H?H.a:allActs();
+ const ks=Object.keys(LBL).filter(k=>W.some(x=>x[k]!=null)),sel=$('expSel'),cur=sel.value||'hrv';
+ sel.innerHTML=ks.map(k=>'<option value="'+k+'"'+(k===cur?' selected':'')+'>'+LBL[k]+'</option>').join('');sel.onchange=()=>drawCharts();
+ const ek=sel.value,EW=W.filter(x=>x[ek]!=null);if(EW.length)chart('expChart',EW,[{k:ek,c:'var(--accd)',label:LBL[ek]}],{});
  if(S.lh)$('hrvBig').innerHTML=S.lh.hrv+' <small>ms · normale '+Math.round(S.h.m-S.h.sd)+'–'+Math.round(S.h.m+S.h.sd)+'</small>';
  if(S.ls)$('sleepBig').innerHTML=String(S.ls.sleepH).replace('.',',')+' h <small>· moyenne '+S.s.m.toFixed(1).replace('.',',')+' h</small>';
  if(S.lr)$('rhrBig').innerHTML=S.lr.rhr+' bpm <small>· moyenne '+Math.round(S.r.m)+'</small>';
@@ -216,10 +231,9 @@ function drawCharts(){
  chart('rhrChart',W,[{k:'rhr',c:'var(--accd)',label:'FC repos',u:' bpm'}],{band:S.r});
  chart('loadChart',W,[{k:'ctl',c:'var(--accd)',label:'Forme'},{k:'atl',c:'var(--iv)',label:'Fatigue'}],{zero:1});
  const V=W.filter(x=>x.vo2max);if(V.length){$('vo2Big').innerHTML=V[V.length-1].vo2max+' <small>ml/kg/min · '+(V.length>1?(V[V.length-1].vo2max-V[0].vo2max>=0?'+':'')+(V[V.length-1].vo2max-V[0].vo2max)+' depuis le '+esc(fr(V[0].d)):'')+'</small>';chart('vo2Chart',V,[{k:'vo2max',c:'var(--accd)',label:'VO2 max'}],{})}
- const K=[];for(let i=7;i>=0;i--){const m=addDays(monday(todayISO),-7*i);K.push({d:m,km:r1(allActs().filter(a=>a.type==='Run'&&monday(a.d)===m).reduce((s,a)=>s+a.km,0))})}
- $('kmBig').innerHTML=String(K[7].km).replace('.',',')+' km <small>cette semaine'+(()=>{const p=K.slice(0,7).filter(x=>x.km>0);return p.length?' · moy. '+(p.reduce((s,x)=>s+x.km,0)/p.length).toFixed(0)+' km':''})()+'</small>';chart('kmChart',K,[{k:'km',c:'var(--run)',label:'Semaine',u:' km',bar:1}],{zero:1});
+ const nW=Math.min(Math.ceil(RANGE/7),Math.ceil((new Date(todayISO)-new Date((AC[0]||{d:todayISO}).d.slice(0,10)))/6048e5)+1,520),K=[];for(let i=nW-1;i>=0;i--){const m=addDays(monday(todayISO),-7*i);K.push({d:m,km:r1(AC.filter(a=>a.type==='Run'&&monday(a.d)===m).reduce((s,a)=>s+a.km,0))})}
+ $('kmBig').innerHTML=String(K[K.length-1].km).replace('.',',')+' km <small>cette semaine'+(()=>{const p=K.slice(0,-1).filter(x=>x.km>0);return p.length?' · moy. '+(p.reduce((s,x)=>s+x.km,0)/p.length).toFixed(0)+' km':''})()+'</small>';chart('kmChart',K,[{k:'km',c:'var(--run)',label:'Semaine',u:' km',bar:1}],{zero:1});
  const z=zones();$('zones').innerHTML=z?'<h3>Tes zones (estimées)</h3><div class="big">'+z.vma.toFixed(1).replace('.',',')+' <small>km/h de VMA · 10 km estimé ~'+fmt(z.ten)+'</small></div><table class="zt"><tr><th>Zone</th><th>Allure /km</th><th>FC</th></tr>'+z.rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td>'+esc(r[2])+'</td></tr>').join('')+'</table><p class="src">VMA estimée sur tes '+z.n+' dernières répétitions de fractionné, mise à jour à chaque séance. SV2 = FC seuil d\'intervals.icu, SV1 = 72 % de ta FC de réserve. Estimations : un test d\'effort reste plus précis.</p>':'<h3>Tes zones</h3><p class="muted">Pas encore assez de fractionné enregistré pour estimer tes allures.</p>';
- const LBL={hrv:'HRV (ms)',rhr:'FC repos (bpm)',sleepH:'Sommeil (h)',sleepScore:'Score sommeil',sleepQuality:'Qualité sommeil',avgSleepingHR:'FC nuit (bpm)',ctl:'Forme (CTL)',atl:'Fatigue (ATL)',rampRate:'Progression charge',vo2max:'VO2 max',spO2:'SpO2 (%)',respiration:'Respiration (/min)',steps:'Pas',stress:'Stress',readiness:'Readiness',weight:'Poids (kg)',soreness:'Courbatures',fatigue:'Fatigue ressentie',mood:'Humeur',motivation:'Motivation',injury:'Blessure',hrvSDNN:'HRV SDNN',baevskySI:'Indice de stress'};
  $('allT').innerHTML='<tr><th>Mesure</th><th>Dernière valeur</th><th>Date</th></tr>'+Object.keys(LBL).map(k=>{for(let i=W.length-1;i>=0;i--)if(W[i][k]!=null)return'<tr><td>'+LBL[k]+'</td><td>'+esc(W[i][k])+'</td><td>'+esc(fr(W[i].d))+'</td></tr>';return''}).join('');
  const B=D.best||{},t=240,pk=d=>B[d]/(d/1000);
  const rows=[['Objectif sub 40',t,'var(--iv)']].concat([['400','Meilleur 400 m'],['1000','Meilleur 1 km'],['5000','Meilleur 5 km']].filter(r=>B[r[0]]).map(r=>[r[1],pk(r[0]),'var(--run)']));
@@ -230,7 +244,7 @@ function drawCharts(){
 function ctx(){
  const W=D?D.wellness:[],A=allActs().filter(a=>a.d.slice(0,10)>=addDays(todayISO,-28)).sort((p,q)=>p.d<q.d?-1:1),P=allEvs().filter(e=>e.d.slice(0,10)>=todayISO&&e.d.slice(0,10)<=addDays(todayISO,7));
  const rec=$('recH').value.trim(),feel=$('feel').value;
- return 'Tu es mon coach de course à pied. Réponds en français, tutoiement, concret et bref. Course à pied uniquement : je gère le renfo seul.\n'+
+ return 'Tu es mon coach de course à pied. Réponds en français, tutoiement, concret et bref. Le plan est 100 % course ; je fais du renfo à côté (haltères, calisthénie…), noté sans détail dans mes séances : tiens-en compte pour la fatigue.\n'+
  'Objectifs : 10 km en moins de 40 min, course en février-mars (date pas encore fixée), test chrono prévu le '+GOALS.d10+'. Puis le 90 km du Mont-Blanc le '+GOALS.dmb+' (92 km, 6330 m D+, départ 4h45) : on augmentera le volume après février.\n'+
  'Règles : jamais deux séances intenses de suite ; HRV sous ma normale, FC repos au-dessus, sommeil court ou temps de récup montre élevé → facile ou repos ; 80 % du volume en facile. Sois honnête si l\'objectif est trop ambitieux. Douleur qui dure → kiné.\n'+
  'Gabarit : '+ATHLETE.cm+' cm, '+((()=>{const w=(D?D.wellness:[]).filter(x=>x.weight);return w.length?w[w.length-1].weight:ATHLETE.kg})())+' kg. Homme.\n'+
@@ -262,6 +276,15 @@ function setIcon(n){if(!ICONS.includes(n))n='montblanc';document.querySelector('
 $('icons').innerHTML=ICONS.map(n=>'<button type="button" data-i="'+n+'" aria-label="Icône '+n+'"><img src="icons/'+n+'-180.png" alt=""></button>').join('');
 $('icons').querySelectorAll('button').forEach(b=>b.onclick=()=>setIcon(b.dataset.i));setIcon(get('icon'));
 $('copyIcon').onclick=async()=>{try{await navigator.clipboard.writeText($('iconUrl').textContent);$('copyIcon').textContent='Lien copié ✓'}catch(e){$('copyIcon').textContent='Copie impossible : recopie le lien'}};
+
+// ---------- renfo: one tap, saved in intervals.icu as a manual activity (tap again to remove) ----------
+const renfoToday=n=>allActs().find(a=>a.type==='WeightTraining'&&a.d.slice(0,10)===todayISO&&a.name===n);
+function renderRenfo(){document.querySelectorAll('#renfo button').forEach(b=>b.setAttribute('aria-pressed',!!renfoToday(b.dataset.r)))}
+document.querySelectorAll('#renfo button').forEach(b=>b.onclick=async()=>{if(!cfg)return;const n=b.dataset.r,ex=renfoToday(n);b.disabled=true;$('renfoMsg').textContent=ex?'Suppression…':'Enregistrement…';
+ try{if(ex)await req('/activity/'+encodeURIComponent(ex.id),cfg,{method:'DELETE'});
+  else await api('/activities/manual',cfg,{method:'POST',body:JSON.stringify({type:'WeightTraining',name:n,start_date_local:todayISO+'T18:00:00',moving_time:2700,external_id:'renfo-'+todayISO+'-'+n})});
+  D=await load(cfg);put(KC,D);render();$('renfoMsg').textContent=ex?n+' retiré.':n+' noté pour aujourd\'hui (45 min).'}
+ catch(e){$('renfoMsg').textContent=e.message}finally{b.disabled=false}});
 
 // ---------- settings ----------
 $('cfg').addEventListener('submit',async e=>{e.preventDefault();const c={id:$('aid').value.replace(/\s/g,'').toLowerCase(),key:$('akey').value.replace(/\s/g,'')};$('setupMsg').textContent='Connexion…';

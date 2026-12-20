@@ -19,7 +19,7 @@ const GOALS={race10:'fév.-mars · date à fixer',d10:'2027-02-05',dmb:'2027-06-
 const api=(path,c,opt)=>req('/athlete/'+encodeURIComponent(c.id)+path,c,opt);
 async function req(path,c,opt={}){
  const r=await fetch('https://intervals.icu/api/v1'+path,{...opt,headers:{Authorization:'Basic '+btoa('API_KEY:'+c.key),...(opt.body?{'Content-Type':'application/json'}:{})}});
- if(!r.ok)throw new Error(r.status===401?'Clé refusée par intervals.icu : vérifie qu\'elle est collée en entier, sans espace.':r.status===403||r.status===404?'ID athlète inconnu (format i123456).':'intervals.icu a répondu '+r.status);
+ if(!r.ok){const e=new Error(r.status===401?'Clé refusée par intervals.icu : vérifie qu\'elle est collée en entier, sans espace.':(r.status===403||r.status===404)&&path.startsWith('/athlete/')?'ID athlète inconnu (format i123456).':'intervals.icu a répondu '+r.status);e.status=r.status;throw e}
  return r.status===204?null:r.json();
 }
 const mapAct=x=>({lthr:x.lthr,hrmax:x.athlete_max_hr,reps:x.reps,tz:x.icu_hr_zone_times,int:x.icu_intensity,trimp:x.trimp,cad:x.average_cadence,id:x.id,d:x.start_date_local,type:x.type,name:x.name,km:r1((x.distance||0)/1000,2),min:r1((x.moving_time||0)/60),load:x.icu_training_load,hr:r1(x.average_heartrate,0),dplus:r1(x.total_elevation_gain,0),laps:x.icu_lap_count,iv:x.interval_summary,note:x.description});
@@ -243,15 +243,13 @@ function drawCharts(){
 // ---------- coach hand-off ----------
 function ctx(){
  const W=D?D.wellness:[],A=allActs().filter(a=>a.d.slice(0,10)>=addDays(todayISO,-28)).sort((p,q)=>p.d<q.d?-1:1),P=allEvs().filter(e=>e.d.slice(0,10)>=todayISO&&e.d.slice(0,10)<=addDays(todayISO,7));
- const rec=$('recH').value.trim(),feel=$('feel').value;
  return 'Tu es mon coach de course à pied. Réponds en français, tutoiement, concret et bref. Le plan est 100 % course ; je fais du renfo à côté (haltères, calisthénie…), noté sans détail dans mes séances : tiens-en compte pour la fatigue.\n'+
  'Objectifs : 10 km en moins de 40 min, course en février-mars (date pas encore fixée), test chrono prévu le '+GOALS.d10+'. Puis le 90 km du Mont-Blanc le '+GOALS.dmb+' (92 km, 6330 m D+, départ 4h45) : on augmentera le volume après février.\n'+
- 'Règles : jamais deux séances intenses de suite ; HRV sous ma normale, FC repos au-dessus, sommeil court ou temps de récup montre élevé → facile ou repos ; 80 % du volume en facile. Sois honnête si l\'objectif est trop ambitieux. Douleur qui dure → kiné.\n'+
+ 'Règles : jamais deux séances intenses de suite ; HRV sous ma normale, FC repos au-dessus, sommeil court → facile ou repos ; 80 % du volume en facile. Sois honnête si l\'objectif est trop ambitieux. Douleur qui dure → kiné.\n'+
  'Gabarit : '+ATHLETE.cm+' cm, '+((()=>{const w=(D?D.wellness:[]).filter(x=>x.weight);return w.length?w[w.length-1].weight:ATHLETE.kg})())+' kg. Homme.\n'+
  'Montre : Garmin Forerunner 255. VO2 max montre : '+(vo2()||'inconnue')+'.\n'+zonesText()+'\n'+
  'IMPORTANT : l\'allure moyenne d\'une séance de fractionné inclut échauffement et récupérations. Juge mon niveau sur les répétitions (reps : distance@allure) et les meilleurs efforts.\n'+
  'Aujourd\'hui : '+todayISO+'. Normale HRV '+Math.round(S.h?S.h.m:0)+' ± '+Math.round(S.h?S.h.sd:0)+' ms, FC repos moyenne '+Math.round(S.r?S.r.m:0)+', sommeil moyen '+(S.s?S.s.m.toFixed(1):'?')+' h.\n'+
- 'Ce matin, selon moi : temps de récupération affiché par la montre = '+(rec?rec+' h':'non renseigné')+' ; ressenti = '+(feel||'non renseigné')+'.\n'+
  'Récupération et forme 14 j (JSON : hrv, rhr = FC repos, sleepH, ctl = forme, atl = fatigue, plus tout ce que la montre fournit) : '+JSON.stringify(W.slice(-14))+'\n'+
  'Séances 4 semaines (JSON ; iv = blocs détectés, reps = répétitions, tz = secondes par zone FC, int = intensité, load = charge) : '+JSON.stringify(A.map(a=>({d:a.d.slice(0,10),k:label(a),km:a.km||undefined,min:a.min,hr:a.hr||undefined,load:a.load||undefined,int:a.int||undefined,dplus:a.dplus||undefined,tz:a.tz||undefined,iv:a.iv||undefined,reps:a.reps?a.reps.map(r=>typeof r==='string'?r:r.m+'m@'+fmt(r.t/r.m*1000)+'/km'+(r.hr?' '+r.hr+'bpm':'')):undefined,note:a.note||undefined})))+'\n'+
  'Plan prévu 7 j (JSON) : '+JSON.stringify(P.map(e=>({d:e.d.slice(0,10),n:e.name,desc:e.desc})))+'\n'+
@@ -262,7 +260,7 @@ async function handoff(text){
  catch(e){$('askMsg').textContent='Copie impossible ici.';return}
  location.href='https://claude.ai/new';
 }
-$('askPlan').onclick=()=>handoff(ctx()+'\nRegarde la séance prévue aujourd\'hui et dis-moi si je la fais telle quelle, si je l\'adapte ou si je la remplace, au vu de TOUTES mes données (HRV, FC repos, sommeil, VO2 max, temps de récup montre, ressenti, charge et séances récentes). Donne la séance finale : durée, étapes avec allures min/km ou FC, et 2 phrases de pourquoi qui citent mes chiffres.');
+$('askPlan').onclick=()=>handoff(ctx()+'\nRegarde la séance prévue aujourd\'hui et dis-moi si je la fais telle quelle, si je l\'adapte ou si je la remplace, au vu de TOUTES mes données (HRV, FC repos, sommeil, VO2 max, charge et séances récentes). Donne la séance finale : durée, étapes avec allures min/km ou FC, et 2 phrases de pourquoi qui citent mes chiffres.');
 $('ask').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value.trim();if(q)handoff(ctx()+'\nMa question : '+q)});
 
 // ---------- app icon ----------
@@ -285,7 +283,7 @@ function renderPaces(){const z=zones();if(!z){$('paces').innerHTML='<tr><td clas
  const pick=['Z2 · Footing','SV2 · Seuil','Z4 · Allure 10 km','Z5 · VMA'];
  $('paces').innerHTML='<tr><th>Zone</th><th>Allure /km</th><th>FC</th></tr>'+z.rows.filter(r=>pick.includes(r[0])).map(r=>'<tr><td>'+esc(r[0].split(' · ')[1])+'</td><td>'+esc(r[1])+'</td><td>'+esc(r[2])+'</td></tr>').join('')}
 document.querySelectorAll('#renfo button').forEach(b=>b.onclick=async()=>{if(!cfg)return;const n=b.dataset.r,ex=renfoToday(n);b.disabled=true;$('renfoMsg').textContent=ex?'Suppression…':'Enregistrement…';
- try{if(ex)await req('/activity/'+encodeURIComponent(ex.id),cfg,{method:'DELETE'});
+ try{if(ex)await req('/activity/'+encodeURIComponent(ex.id),cfg,{method:'DELETE'}).catch(e=>{if(e.status!==404)throw e}); // 404: already gone
   else await api('/activities/manual',cfg,{method:'POST',body:JSON.stringify({type:'WeightTraining',name:n,start_date_local:todayISO+'T18:00:00',moving_time:2700,external_id:'renfo-'+todayISO+'-'+n})});
   D=await load(cfg);put(KC,D);render();$('renfoMsg').textContent=ex?n+' retiré.':n+' noté pour aujourd\'hui (45 min).'}
  catch(e){$('renfoMsg').textContent=e.message}finally{b.disabled=false}});

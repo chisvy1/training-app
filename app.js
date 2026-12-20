@@ -13,7 +13,7 @@ const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return nul
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const KS='icu-cfg',KC='icu-cache2';
 const ATHLETE={cm:'175-176',kg:70}; // as told by the user; a weight logged in intervals.icu takes over
-const GOALS={race10:'fév.-mars · date à fixer',d10:'2027-02-04',dmb:'2027-06-25'}; // 10 km test (plan), 90 km du Mont-Blanc (official date)
+const GOALS={race10:'fév.-mars · date à fixer',d10:'2027-02-05',dmb:'2027-06-25'}; // 10 km test (plan), 90 km du Mont-Blanc (official date)
 
 // ---------- intervals.icu (key stays in this phone's storage) ----------
 const api=(path,c,opt)=>req('/athlete/'+encodeURIComponent(c.id)+path,c,opt);
@@ -83,7 +83,7 @@ function render(){
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{show('form');const c=$(b.dataset.go);if(c)setTimeout(()=>c.scrollIntoView({block:'start'}),50)});
  }
  $('pulled').textContent='Mis à jour '+new Date(D.pulled).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+' · Garmin via intervals.icu';
- renderToday();renderGoals();renderRenfo();if($('v-cal').classList.contains('on'))renderCal();if($('v-form').classList.contains('on'))drawCharts();
+ renderToday();renderGoals();renderRenfo();renderPaces();if($('v-cal').classList.contains('on'))renderCal();if($('v-form').classList.contains('on'))drawCharts();
 }
 function renderToday(){
  const evs=allEvs().filter(e=>e.d.slice(0,10)===todayISO&&e.cat!=='NOTE'),done=allActs().filter(a=>a.d.slice(0,10)===todayISO);
@@ -95,7 +95,7 @@ function renderToday(){
   const hr=hb?hb[1]+' bpm':z?(/VMA|Activation/.test(e.name)?'FC '+(z.sv2+5)+'+':/Seuil/.test(e.name)?'FC '+(z.sv2-5)+'-'+(z.sv2+2):/Footing|Sortie|SL/.test(e.name)?'FC < '+z.sv1:''):'';if(hr)ch.append(el('span','c-h',hr));
   if(ch.childNodes.length)body.append(ch);
   const lines=(e.desc||'').split('\n').map(l=>l.trim()).filter(Boolean);if(lines.length){const ol=el('ol');lines.forEach(l=>ol.append(el('li','',l.replace(/^- /,''))));body.append(ol)}});
- else{body.append(el('h2','',st[0]==='bad'?'Repos ou footing très facile':st[0]==='warn'?'Plutôt facile aujourd\'hui':'Rien de prévu'),el('div','muted',st[2]+'. Demande ta séance au coach.'))}
+ else{body.append(el('h2','',st[0]==='bad'?'Repos ou footing très facile':st[0]==='warn'?'Plutôt facile aujourd\'hui':'Rien de prévu'),el('div','muted',st[2]+' Demande ta séance au coach.'))}
  if(done.length){body.append(el('p','done','✓ Fait : '+done.map(actLine).join(' · ')));evs.forEach(e=>{const c=vsPlan(e,done);if(c)body.append(el('p','vs',c))})}
  const pp=planProgress(),pg=$('prog');pg.hidden=!pp||todayISO>pp.last;$('wk').hidden=pg.hidden||todayISO<pp.start;if(pp)$('wk').textContent='Semaine '+pp.wk+'/'+pp.tot;
  if(pp&&!pg.hidden){const pre=todayISO<pp.start,dt=Math.ceil((new Date(GOALS.d10+'T12:00')-new Date(todayISO+'T12:00'))/864e5);
@@ -279,7 +279,11 @@ $('copyIcon').onclick=async()=>{try{await navigator.clipboard.writeText($('iconU
 
 // ---------- renfo: one tap, saved in intervals.icu as a manual activity (tap again to remove) ----------
 const renfoToday=n=>allActs().find(a=>a.type==='WeightTraining'&&a.d.slice(0,10)===todayISO&&a.name===n);
-function renderRenfo(){document.querySelectorAll('#renfo button').forEach(b=>b.setAttribute('aria-pressed',!!renfoToday(b.dataset.r)))}
+function renderRenfo(){const on=['Haltères','Calisthénie','Renfo'].filter(renfoToday);document.querySelectorAll('#renfo button').forEach(b=>b.setAttribute('aria-pressed',!!renfoToday(b.dataset.r)));
+ $('renfoState').textContent=on.length?'✓ Noté aujourd\'hui : '+on.map(n=>n==='Renfo'?'renfo':n.toLowerCase()).join(', ')+'. Re-tape pour retirer.':'Rien de noté aujourd\'hui. Un tap pour ajouter ta séance.'}
+function renderPaces(){const z=zones();if(!z){$('paces').innerHTML='<tr><td class="muted">Pas encore assez de fractionné pour estimer tes allures.</td></tr>';return}
+ const pick=['Z2 · Footing','SV2 · Seuil','Z4 · Allure 10 km','Z5 · VMA'];
+ $('paces').innerHTML='<tr><th>Zone</th><th>Allure /km</th><th>FC</th></tr>'+z.rows.filter(r=>pick.includes(r[0])).map(r=>'<tr><td>'+esc(r[0].split(' · ')[1])+'</td><td>'+esc(r[1])+'</td><td>'+esc(r[2])+'</td></tr>').join('')}
 document.querySelectorAll('#renfo button').forEach(b=>b.onclick=async()=>{if(!cfg)return;const n=b.dataset.r,ex=renfoToday(n);b.disabled=true;$('renfoMsg').textContent=ex?'Suppression…':'Enregistrement…';
  try{if(ex)await req('/activity/'+encodeURIComponent(ex.id),cfg,{method:'DELETE'});
   else await api('/activities/manual',cfg,{method:'POST',body:JSON.stringify({type:'WeightTraining',name:n,start_date_local:todayISO+'T18:00:00',moving_time:2700,external_id:'renfo-'+todayISO+'-'+n})});

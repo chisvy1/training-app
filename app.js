@@ -35,7 +35,8 @@ async function load(c){
  await Promise.all(recent.map(async x=>{try{const iv=await req('/activity/'+encodeURIComponent(x.id)+'/intervals',c);
   x.reps=(iv.icu_intervals||[]).filter(i=>i.type==='WORK'&&i.distance>=100&&i.moving_time>=20&&i.moving_time<=900).slice(0,20).map(i=>({m:Math.round(i.distance),t:i.moving_time,hr:i.average_heartrate?Math.round(i.average_heartrate):undefined}))}catch(e){}}));
  const best={};if(pc&&pc.list&&pc.list[0]){const l=pc.list[0];l.distance.forEach((d,i)=>{const k=Math.round(d);if([400,1000,2000,3000,5000,10000].includes(k))best[k]=l.values[i]})}
- return{pulled:new Date().toISOString(),best,from,name:ath&&(ath.firstname||(ath.name||'').split(' ')[0])||'',
+ return{pulled:new Date().toISOString(),best,from,name:ath&&ath.firstname||'', // only a real first name, never the username
+
   wellness:w.map(mapW),
   activities:a.map(mapAct).sort((p,q)=>p.d<q.d?-1:1),events:e.map(mapEv)};
 }

@@ -251,11 +251,17 @@ async function handoff(text){
 $('askPlan').onclick=()=>handoff(ctx()+'\nRegarde la séance prévue aujourd\'hui et dis-moi si je la fais telle quelle, si je l\'adapte ou si je la remplace, au vu de TOUTES mes données (HRV, FC repos, sommeil, VO2 max, temps de récup montre, ressenti, charge et séances récentes). Donne la séance finale : durée, étapes avec allures min/km ou FC, et 2 phrases de pourquoi qui citent mes chiffres.');
 $('ask').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value.trim();if(q)handoff(ctx()+'\nMa question : '+q)});
 
-// ---------- app icon (iOS reads apple-touch-icon only when the app is added to the home screen) ----------
+// ---------- app icon ----------
+// iOS only reads the icon when the app is added to the home screen, from Safari, whose storage is separate
+// from the installed app: so the choice travels in the install link (?icon=...).
 const ICONS=['montblanc','noir1','noir2','noir3','noir4','pastel1','pastel4','pastel5'];
-function setIcon(n){if(!ICONS.includes(n))n='montblanc';document.querySelector('link[rel=apple-touch-icon]').href='icons/'+n+'-180.png';put('icon',n);$('icons').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.i===n))}
+const qIcon=new URLSearchParams(location.search).get('icon');if(ICONS.includes(qIcon))put('icon',qIcon);
+const installUrl=n=>location.origin+location.pathname+'?icon='+n;
+function setIcon(n){if(!ICONS.includes(n))n='montblanc';document.querySelector('link[rel=apple-touch-icon]').href='icons/'+n+'-180.png';document.querySelector('link[rel=manifest]').href='icons/manifest-'+n+'.webmanifest';put('icon',n);
+ $('icons').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.i===n));$('iconUrl').textContent=installUrl(n)}
 $('icons').innerHTML=ICONS.map(n=>'<button type="button" data-i="'+n+'" aria-label="Icône '+n+'"><img src="icons/'+n+'-180.png" alt=""></button>').join('');
 $('icons').querySelectorAll('button').forEach(b=>b.onclick=()=>setIcon(b.dataset.i));setIcon(get('icon'));
+$('copyIcon').onclick=async()=>{try{await navigator.clipboard.writeText($('iconUrl').textContent);$('copyIcon').textContent='Lien copié ✓'}catch(e){$('copyIcon').textContent='Copie impossible : recopie le lien'}};
 
 // ---------- settings ----------
 $('cfg').addEventListener('submit',async e=>{e.preventDefault();const c={id:$('aid').value.replace(/\s/g,'').toLowerCase(),key:$('akey').value.replace(/\s/g,'')};$('setupMsg').textContent='Connexion…';

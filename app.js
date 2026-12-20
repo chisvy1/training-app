@@ -84,7 +84,7 @@ function render(){
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{show('form');const c=$(b.dataset.go);if(c)setTimeout(()=>c.scrollIntoView({block:'start'}),50)});
  }
  $('pulled').textContent='Mis à jour '+new Date(D.pulled).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+' · Garmin via intervals.icu';
- renderToday();renderGoals();renderRenfo();renderPaces();if($('v-cal').classList.contains('on'))renderCal();if($('v-form').classList.contains('on'))drawCharts();
+ renderToday();renderGoals();renderRenfo();if($('v-cal').classList.contains('on'))renderCal();if($('v-form').classList.contains('on'))drawCharts();
 }
 function renderToday(){
  const evs=allEvs().filter(e=>e.d.slice(0,10)===todayISO&&e.cat!=='NOTE'),done=allActs().filter(a=>a.d.slice(0,10)===todayISO);
@@ -280,9 +280,6 @@ $('copyIcon').onclick=async()=>{try{await navigator.clipboard.writeText($('iconU
 const renfoToday=n=>allActs().find(a=>a.type==='WeightTraining'&&a.d.slice(0,10)===todayISO&&a.name===n);
 function renderRenfo(){const on=allActs().filter(a=>a.type==='WeightTraining'&&a.d.slice(0,10)===todayISO).map(a=>a.name||'Renfo');document.querySelectorAll('#renfo button').forEach(b=>b.setAttribute('aria-pressed',!!renfoToday(b.dataset.r)));
  $('renfoState').textContent=on.length?'✓ Noté aujourd\'hui : '+on.map(n=>n==='Renfo'?'renfo':n.toLowerCase()).join(', ')+'. Re-tape pour retirer.':'Rien de noté aujourd\'hui. Un tap pour ajouter ta séance.'}
-function renderPaces(){const z=zones();if(!z){$('paces').innerHTML='<tr><td class="muted">Pas encore assez de fractionné pour estimer tes allures.</td></tr>';return}
- const pick=['Z2 · Footing','SV2 · Seuil','Z4 · Allure 10 km','Z5 · VMA'];
- $('paces').innerHTML='<tr><th>Zone</th><th>Allure /km</th><th>FC</th></tr>'+z.rows.filter(r=>pick.includes(r[0])).map(r=>'<tr><td>'+esc(r[0].split(' · ')[1])+'</td><td>'+esc(r[1])+'</td><td>'+esc(r[2])+'</td></tr>').join('')}
 // add or remove today's strength session named n in intervals.icu
 async function toggleRenfo(n,msg,desc){if(!cfg){msg.textContent='Connecte intervals.icu dans Réglages.';return}const ex=renfoToday(n);msg.textContent=ex?'Suppression…':'Enregistrement…';
  try{if(ex)await req('/activity/'+encodeURIComponent(ex.id),cfg,{method:'DELETE'}).catch(e=>{if(e.status!==404)throw e}); // 404: already gone

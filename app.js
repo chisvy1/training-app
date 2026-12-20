@@ -124,10 +124,12 @@ const vo2=()=>{const w=D?D.wellness:[];for(let i=w.length-1;i>=0;i--)if(w[i].vo2
 
 // ---------- zones: pace from recent interval reps, HR from intervals.icu thresholds ----------
 function zones(){
- const A=allActs(),reps=A.flatMap(a=>(a.reps||[]).filter(r=>typeof r==='object'&&r.t>0&&r.m>0));
+ const A=allActs();let reps=A.flatMap(a=>(a.reps||[]).filter(r=>typeof r==='object'&&r.t>0&&r.m>0));
+ // fallback when no interval reps are loaded: the best 400 m / 1 km / 2 km efforts from the pace curve
+ if(reps.length<4&&D&&D.best)reps=reps.concat([400,1000,2000].filter(d=>D.best[d]).map(d=>({m:d,t:D.best[d]})));
  // each rep gives a VMA estimate: short reps are run above VMA, long ones below
  const est=reps.map(r=>r.m/r.t*3.6/(r.t<=75?1.06:r.t<=150?1.03:r.t<=330?0.97:0.92)).sort((a,b)=>b-a);
- if(est.length<4)return null;
+ if(est.length<2)return null;
  const vma=est[Math.floor(est.length*0.2)]; // 80th percentile: best efforts without the single outlier
  const L=A.filter(a=>a.lthr).sort((p,q)=>p.d<q.d?-1:1).pop()||{},sv2=L.lthr||183,max=L.hrmax||202,rest=S.lr?S.lr.rhr:50;
  const sv1=Math.round(rest+0.72*(max-rest)),p=x=>fmt(3600/(vma*x)),hr=(a,b)=>a?Math.min(a,max)+'–'+Math.min(b,max):'< '+b;

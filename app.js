@@ -85,7 +85,7 @@ function render(){
   const z=zones(),v=vo2(),V=W.filter(x=>x.vo2max);
   $('tiles2').innerHTML=t('zones','VMA estimée',z?z.vma.toFixed(1).replace('.',','):'—','km/h',z?'10 km ≈ '+fmt(z.ten):'pas assez de fractionné',false,'')+
    t('f-vo2','VO2 max',v||'—','',V.length>1?((V[V.length-1].vo2max-V[0].vo2max>=0?'+':'')+(V[V.length-1].vo2max-V[0].vo2max))+' depuis le '+fr(V[0].d):'montre Garmin',false,'');
-  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{show('form');const c=$(b.dataset.go);if(c)setTimeout(()=>c.scrollIntoView({block:'start'}),50)});
+  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{show('form');const c=$(b.dataset.go);if(c){const g=Object.keys(FSUB).find(k=>FSUB[k].includes(c.id));if(g)formSub(g);setTimeout(()=>c.scrollIntoView({block:'start'}),50)}});
  }
  $('pulled').textContent='Mis à jour '+new Date(D.pulled).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+' · Garmin via intervals.icu';
  renderToday();renderGoals();renderRenfo();if($('v-cal').classList.contains('on'))renderCal();if($('v-form').classList.contains('on'))drawCharts();
@@ -292,6 +292,11 @@ async function setRange(d){RANGE=d;document.querySelectorAll('#range button').fo
  catch(e){$('rangeMsg').textContent=e.message}}
 $('range').innerHTML=RANGES.map(([l,d])=>'<button type="button" data-d="'+d+'" aria-pressed="'+(d===42)+'">'+l+'</button>').join('');
 $('range').querySelectorAll('button').forEach(b=>b.onclick=()=>setRange(+b.dataset.d));
+// Forme is split in sections so it isn't one endless scroll
+const FSUB={recup:['f-hrv','f-sleep','f-rhr','f-load'],course:['f-km','f-dp','f-ten','f-vo2','zones','gap'],shoes:['f-shoes'],hist:['f-hist','f-all']};
+function formSub(k){document.querySelectorAll('#fsub button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===k));
+ Object.entries(FSUB).forEach(([g,ids])=>ids.forEach(id=>{const c=$(id);if(c)c.hidden=g!==k}));scrollTo(0,0)}
+$('fsub').querySelectorAll('button').forEach(b=>b.onclick=()=>formSub(b.dataset.s));formSub('recup');
 const LBL={hrv:'HRV (ms)',rhr:'FC repos (bpm)',sleepH:'Sommeil (h)',sleepScore:'Score sommeil',sleepQuality:'Qualité sommeil',avgSleepingHR:'FC nuit (bpm)',ctl:'Forme (CTL)',atl:'Fatigue (ATL)',rampRate:'Progression charge',vo2max:'VO2 max',spO2:'SpO2 (%)',respiration:'Respiration (/min)',steps:'Pas',stress:'Stress',readiness:'Readiness',weight:'Poids (kg)',soreness:'Courbatures',fatigue:'Fatigue ressentie',mood:'Humeur',motivation:'Motivation',injury:'Blessure',hrvSDNN:'HRV SDNN',baevskySI:'Indice de stress'};
 function drawCharts(){
  const W=H?H.w:D.wellness,AC=H?H.a:allActs();

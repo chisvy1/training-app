@@ -423,4 +423,10 @@ $('wipe').onclick=()=>{[KS,KC,'icu-cache','icu-cfg'].forEach(k=>{try{localStorag
 const refresh=async()=>{if(document.visibilityState==='visible'&&cfg&&D&&Date.now()-new Date(D.pulled)>60e3){$('pulled').textContent='Mise à jour…';try{D=await load(cfg);put(KC,D);render()}catch(e){$('pulled').textContent='Hors ligne · '+e.message}}};
 document.addEventListener('visibilitychange',refresh);addEventListener('pageshow',refresh);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+// pull to refresh: drag down from the top and release. A reload fetches fresh app files (network-first SW) and fresh data
+{const ind=$('ptr'),T=120;let y0=null,dy=0;
+ addEventListener('touchstart',e=>{y0=scrollY<=0&&!document.querySelector('dialog[open]')?e.touches[0].clientY:null;dy=0},{passive:true});
+ addEventListener('touchmove',e=>{if(y0==null)return;dy=e.touches[0].clientY-y0;if(dy<=0){ind.style.transform='';return}
+  ind.style.transform='translate(-50%,'+Math.min(dy/2,70)+'px)';ind.classList.toggle('go',dy>T);ind.textContent=dy>T?'Relâche pour actualiser':'Tire pour actualiser'},{passive:true});
+ addEventListener('touchend',()=>{if(y0==null)return;y0=null;if(dy>T){ind.textContent='Actualisation…';location.reload()}else{ind.style.transform='';ind.classList.remove('go')}},{passive:true})}
 }

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Training 2027</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src https://intervals.icu; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src https://www.instagram.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' https://intervals.icu; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src https://www.instagram.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/proA-180.png">
@@ -196,6 +196,7 @@ button.link{background:none;min-height:32px;padding:0;color:var(--accd);font-siz
     <ol class="src" style="margin:0 0 10px;padding-left:18px;line-height:1.6"><li>Copie le lien ci-dessous</li><li>Colle-le dans <b>Safari</b> (pas dans l'app)</li><li>Partager → Sur l'écran d'accueil</li><li>Supprime l'ancienne icône</li></ol>
     <div class="src" id="iconUrl" style="word-break:break-all;background:var(--fill);padding:8px 10px;border-radius:10px;font-family:ui-monospace,monospace"></div>
     <button type="button" id="copyIcon" style="width:100%;margin-top:8px">Copier le lien</button></div>
+  <button type="button" id="syncPlan" style="margin-top:14px;width:100%">Mettre à jour le plan</button><p class="msg" id="syncMsg" style="margin:6px 0 0"></p>
   <button type="button" id="wipe" style="margin-top:14px;width:100%;color:var(--badd);background:var(--card)">Effacer la clé et les données de ce téléphone</button>
   <p class="src" style="margin-top:14px">Le coach est Claude : il ne remplace ni un coach diplômé ni un médecin.</p>
 </section>

@@ -255,6 +255,17 @@ const PLAN_VMA=16.2; // VMA the plan was written with (Dec 2026 reps)
 // names carry paces as '· 3:30-3:52' without /km; scale those too, except the 4:00 race pace
 const reName=(n,k)=>/4:00/.test(n)?n:n.replace(/(· (?:vise |fin à )?)(\d:\d\d)(?:-(\d:\d\d))?$/,(m,p,a,b)=>{const f=x=>fmt((+x.split(':')[0]*60+ +x.split(':')[1])*k);return p+f(a)+(b?'-'+f(b):'')});
 const rePace=(l,k)=>/4:00\/km/.test(l)?l:l.replace(/(\d):(\d\d)(?=(?:-\d:\d\d)?\/km)/g,(m,a,b)=>fmt((+a*60+ +b)*k)); // sub-40 race pace stays 4:00
+// same as upload_plan.py: replace the plan-* sessions in intervals.icu with plan.json from this site (planned workouts are never sent to the watch)
+async function syncPlan(btn){const msg=$('syncMsg');if(!cfg){msg.textContent='Connecte intervals.icu d\'abord.';return}
+ if(btn.dataset.ok!=='1'){btn.dataset.ok='1';btn.textContent='Confirmer : remplacer le plan dans intervals.icu';return}
+ btn.disabled=true;msg.textContent='Mise à jour…';const a='/athlete/'+encodeURIComponent(cfg.id);
+ try{const plan=await (await fetch('plan.json',{cache:'no-cache'})).json(),keep=new Set(plan.map(e=>e.external_id));
+  const old=(await req(a+'/events?oldest=2026-12-01&newest=2027-12-31',cfg)).filter(e=>(e.external_id||'').startsWith('plan-')&&!keep.has(e.external_id));
+  for(const e of old)await req(a+'/events/'+encodeURIComponent(e.id),cfg,{method:'DELETE'}).catch(x=>{if(x.status!==404)throw x});
+  const n=(await req(a+'/events/bulk?upsert=true',cfg,{method:'POST',body:JSON.stringify(plan)})).length;
+  msg.textContent=n+' séances dans ton calendrier'+(old.length?', '+old.length+' anciennes retirées':'')+'.';D=await load(cfg);put(KC,D);render()}
+ catch(e){msg.textContent=e.message}finally{btn.disabled=false;btn.dataset.ok='';btn.textContent='Mettre à jour le plan'}}
+$('syncPlan').onclick=e=>syncPlan(e.currentTarget);
 async function recalPlan(btn){const z=zones(),msg=$('recalMsg');if(!z||!cfg)return;
  if(btn.dataset.ok!=='1'){btn.dataset.ok='1';btn.textContent='Confirmer : mettre le plan à '+z.vma.toFixed(1).replace('.',',')+' km/h';return}
  btn.disabled=true;const evs=allEvs().filter(e=>isPlan(e)&&e.d.slice(0,10)>=todayISO);let n=0;msg.textContent='Mise à jour…';

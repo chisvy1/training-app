@@ -14,7 +14,7 @@
 <meta name="theme-color" content="#f6f4fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#14131a" media="(prefers-color-scheme: dark)">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f6f4fa,#14131a);--card:light-dark(#ffffff,#1f1e27);--ink:light-dark(#2a2838,#f1effa);--mute:light-dark(#66647a,#b1aec4);--line:light-dark(#ebe8f3,#2e2c3a);--fill:light-dark(#f1eef8,#2a2836);--acc:light-dark(#b9d3ff,#6f93d6);--accink:light-dark(#1f3f7a,#ffffff);--accd:light-dark(#5b86d6,#9dbcf2);--run:light-dark(#9fc2fb,#7ba3e8);--iv:light-dark(#ffc4a3,#e89a76);--other:light-dark(#d9dbe3,#5d5f6b);--ok:light-dark(#8fd8b5,#6cc49b);--warn:light-dark(#ffd98a,#e0b65a);--bad:light-dark(#ffadad,#e07b7b);--ivd:light-dark(#d9773f,#f0a27a);--okd:light-dark(#3fae7f,#6cc49b);--warnd:light-dark(#d9961c,#e0b65a);--badd:light-dark(#d64f5f,#f08a8a)}
+:root{color-scheme:light dark;--bg:light-dark(#f6f4fa,#14131a);--card:light-dark(#ffffff,#1f1e27);--ink:light-dark(#2a2838,#f1effa);--mute:light-dark(#66647a,#b1aec4);--line:light-dark(#ebe8f3,#2e2c3a);--fill:light-dark(#f1eef8,#2a2836);--acc:light-dark(#b9d3ff,#6f93d6);--accink:light-dark(#1f3f7a,#ffffff);--accd:light-dark(#5b86d6,#9dbcf2);--run:light-dark(#9fc2fb,#7ba3e8);--iv:light-dark(#ffc4a3,#e89a76);--other:light-dark(#d9dbe3,#5d5f6b);--ok:light-dark(#8fd8b5,#6cc49b);--warn:light-dark(#ffd98a,#e0b65a);--bad:light-dark(#ffadad,#e07b7b);--ivd:light-dark(#d9773f,#f0a27a);--gym:light-dark(#d6c8f7,#7d6bb3);--trail:light-dark(#b4e2c1,#5fa67a);--okd:light-dark(#3fae7f,#6cc49b);--warnd:light-dark(#d9961c,#e0b65a);--badd:light-dark(#d64f5f,#f08a8a)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 h1{font-size:32px;font-weight:800;letter-spacing:-.6px;margin:2px 0 0}
@@ -53,9 +53,9 @@ label.src{display:grid;gap:4px}
 .tile .lbl{color:var(--mute)}.tile b{display:block;font-size:28px;font-weight:800;letter-spacing:-.5px;margin-top:2px}.tile b small{font-size:14px;color:var(--mute);font-weight:600}
 .tile .dl{font-size:12px;font-weight:600;color:var(--okd);margin-top:1px}.tile .dl.n{color:var(--ivd)}.tile svg{width:100%;height:38px;display:block;margin-top:6px}
 .bar{height:8px;border-radius:4px;background:var(--fill);margin-top:10px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--accd);border-radius:4px}
-.goal{margin-top:10px}
+.goal{margin-top:10px}.shoeadd{display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.shoeadd .row2{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.shoeadd input,.shoeadd select{min-width:0}.goal summary{list-style:none;cursor:pointer}.goal summary::-webkit-details-marker{display:none}.gdet{margin-top:8px;padding:10px 12px;background:var(--fill);border-radius:12px;font-size:14px;line-height:1.45}.rem{font-size:20px;font-weight:700;margin:6px 0 4px}
 button.link{background:none;min-height:32px;padding:0;color:var(--accd);font-size:14px;font-weight:600}
-.chips2{display:flex;gap:8px;margin-top:6px}.chips2 button{flex:1;min-height:40px;font-size:14px}.chips2 button[aria-pressed=true]{background:var(--acc);color:var(--accink)}
+.chips2{display:flex;gap:8px;margin-top:6px}.shoe{padding:10px 0;border-top:1px solid var(--line)}.shoe:first-child{border-top:0}.shoe .rb[aria-pressed=true]{background:var(--acc);color:var(--accink)}.chips2{flex-wrap:wrap}.chips2 button{flex:1 1 40%;min-height:40px;font-size:14px}.chips2 button[aria-pressed=true]{background:var(--acc);color:var(--accink)}
 .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--fill);border-radius:12px;padding:4px;margin-top:12px}.seg button{min-height:36px;font-size:14px;background:transparent;border-radius:9px}.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px #0001}.goal .row b{font-size:15px}
 .metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
 .metrics div{background:var(--card);border-radius:14px;padding:10px 12px}
@@ -66,7 +66,7 @@ button.link{background:none;min-height:32px;padding:0;color:var(--accd);font-siz
 .session .main{margin-top:14px}.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;font-size:12px;color:var(--mute)}
 .week b{display:grid;place-items:center;margin:6px auto 0;width:30px;height:30px;border-radius:50%;font-size:12px;color:var(--ink);border:2px solid var(--line)}
-.week b.run{background:var(--run);border-color:var(--run)}.week b.iv{background:var(--iv);border-color:var(--iv)}
+.week b.run{background:var(--run);border-color:var(--run)}.week b.trail{background:var(--trail);border-color:var(--trail)}.week b.iv{background:var(--iv);border-color:var(--iv)}
 .week b.plan{border-style:dashed;border-color:var(--mute)}
 .week b.today{outline:2px solid var(--accd);outline-offset:2px}
 .goals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
@@ -86,7 +86,7 @@ button.link{background:none;min-height:32px;padding:0;color:var(--accd);font-siz
     <button class="main" id="askPlan" type="button" style="margin-top:12px">Valider avec le coach</button>
   </div>
   <div class="card d-renfo"><h3>Renfo du jour</h3><p class="src" id="renfoState" style="margin:4px 0 0"></p>
-    <div class="chips2" id="renfo"><button type="button" data-r="Haltères">Haltères</button><button type="button" data-r="Calisthénie">Calisthénie</button><button type="button" data-r="Renfo">Autre</button></div>
+    <div class="chips2" id="renfo"><button type="button" data-r="Renfo">Renfo</button><button type="button" data-r="Calisthénie">Calisthénie</button><button type="button" data-r="Haltères">Haltères</button><button type="button" data-r="Workout">Workout</button></div>
     <p class="msg" id="renfoMsg" style="margin:6px 0 0;min-height:0"></p></div>
   <div class="tiles" id="tiles"></div>
   <div class="card d-week"><div class="row"><h3>Cette semaine</h3><b id="wkKm" style="font-size:14px"></b></div><div class="week" id="week" style="margin-top:8px"></div><div class="bar"><i id="wkBar"></i></div><p class="src" id="wkTxt" style="margin:6px 0 0"></p></div>
@@ -107,8 +107,8 @@ button.link{background:none;min-height:32px;padding:0;color:var(--accd);font-siz
 .cal .wd{font-size:12px;color:var(--mute);text-align:center}
 .day{background:var(--card);border-radius:10px;min-height:62px;padding:4px;border:2px solid transparent;text-align:left;display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600}
 .day.out{opacity:.35}.day.today .n{color:var(--accd)}.day[aria-pressed=true]{border-color:var(--accd)}
-.pill{display:block;border-radius:5px;padding:1px 4px;font-size:10.5px;font-weight:600;line-height:1.35;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pill.run{background:var(--run)}.pill.iv{background:var(--iv)}.pill.other{background:var(--other)}
+.pill{display:block;border-radius:5px;padding:1px 3px;font-size:10.5px;letter-spacing:-.2px;font-weight:600;line-height:1.35;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill.run{background:var(--run)}.pill.iv{background:var(--iv)}.pill.gym{background:var(--gym)}.pill.trail{background:var(--trail)}.pill.other{background:var(--other)}
 .pill.plan{background:transparent;color:var(--ink);border:1.5px dashed var(--mute)}
 .legend{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--mute)}
 .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}
@@ -120,7 +120,7 @@ button.link{background:none;min-height:32px;padding:0;color:var(--accd);font-siz
   <h1>Calendrier</h1>
   <div class="calh"><button type="button" id="prevM" aria-label="Mois précédent">‹</button><h3 id="monthT"></h3><button type="button" id="nextM" aria-label="Mois suivant">›</button></div>
   <div class="cal" id="cal"></div>
-  <div class="legend"><span><i style="background:var(--run)"></i>Course</span><span><i style="background:var(--iv)"></i>Fractionné</span><span><i style="background:var(--other)"></i>Autre</span><span><i style="border:1.5px dashed var(--mute)"></i>Prévu</span></div>
+  <div class="legend"><span><i style="background:var(--run)"></i>Course</span><span><i style="background:var(--trail)"></i>Trail</span><span><i style="background:var(--iv)"></i>Fractionné</span><span><i style="background:var(--gym)"></i>Renfo</span><span><i style="background:var(--other)"></i>Autre</span><span><i style="border:1.5px dashed var(--mute)"></i>Prévu</span></div>
   <div class="card d-day"><h3 id="dayT" style="text-transform:capitalize"></h3><div class="dl" id="dayL"></div></div>
 </section>
 
@@ -141,7 +141,12 @@ button.link{background:none;min-height:32px;padding:0;color:var(--accd);font-siz
   <div class="card" id="f-rhr"><h3>FC au repos</h3><div class="big" id="rhrBig"></div><svg class="chart" id="rhrChart" role="img" aria-label="FC au repos"></svg><div class="tip" id="rhrTip">Zone grisée : ta normale</div></div>
   <div class="card" id="f-load"><h3>Forme et fatigue</h3><div class="big" id="loadBig"></div><svg class="chart" id="loadChart" role="img" aria-label="Forme et fatigue"></svg><div class="tip" id="loadTip">Bleu : forme (CTL) · orange : fatigue (ATL)</div></div>
   <div class="card" id="f-vo2"><h3>VO2 max (montre)</h3><div class="big" id="vo2Big"></div><svg class="chart" id="vo2Chart" role="img" aria-label="VO2 max"></svg><div class="tip" id="vo2Tip">Estimation Garmin, mise à jour après certaines courses</div></div>
-  <div class="card" id="f-km"><h3>Km par semaine</h3><div class="big" id="kmBig"></div><svg class="chart" id="kmChart" role="img" aria-label="Kilomètres par semaine"></svg><div class="tip" id="kmTip">8 dernières semaines, course à pied</div></div>
+  <div class="card" id="f-km"><h3>Km par semaine</h3><div class="big" id="kmBig"></div><svg class="chart" id="kmChart" role="img" aria-label="Kilomètres par semaine"></svg><div class="tip" id="kmTip">Course et trail, par semaine</div></div>
+  <div class="card" id="f-dp"><h3>D+ par semaine</h3><div class="big" id="dpBig"></div><svg class="chart" id="dpChart" role="img" aria-label="Dénivelé positif par semaine"></svg><div class="tip">Course, trail et randonnée · Mont-Blanc : 6 330 m en une journée</div></div>
+  <div class="card" id="f-ten"><h3>Estimation 10 km</h3><div class="big" id="tenBig"></div><svg class="chart" id="tenChart" role="img" aria-label="Temps estimé sur 10 km par semaine"></svg><div class="tip" id="tenTip">Tirée de ta VMA de chaque semaine · pointillés : 40:00</div></div>
+  <div class="card" id="f-shoes"><h3>Chaussures</h3><div id="shoeList"></div>
+   <form id="shoeAdd" class="shoeadd"><b>Nouvelle paire</b><input id="shN" placeholder="Nom (ex. Salomon Genesis 2)" required autocomplete="off"><div class="row2"><select id="shT" aria-label="Type"><option value="Run">Route</option><option value="TrailRun">Trail</option></select><input id="shKm" type="number" inputmode="numeric" min="0" placeholder="Km faits" aria-label="Km déjà faits"><input id="shMax" type="number" inputmode="numeric" min="100" placeholder="Repère km" aria-label="Repère d'usure en km"></div><button type="submit">Ajouter</button></form>
+   <p class="src" style="margin:8px 0 0">Automatique : chaque sortie route va sur ta paire route active, chaque sortie trail sur ta paire trail active. Une nouvelle paire remplace l'ancienne du même type, qui reste visible en « Retirée ». Repères d'usure : haut de fourchette des tests (Evo SL 800 km, Genesis 700 km).</p></div>
   <div class="card" id="zones"></div>
   <div class="card" id="f-all"><h3>Toutes tes mesures</h3><p class="src" style="margin:4px 0 0">Dernière valeur connue de chaque mesure envoyée par ta montre.</p><table class="zt" id="allT"></table></div>
   <div class="card gap" id="gap"></div>

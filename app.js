@@ -34,6 +34,9 @@ async function load(c){
  const recent=a.filter(x=>x.type==='Run'&&x.icu_lap_count>=5);
  await Promise.all(recent.map(async x=>{try{const iv=await req('/activity/'+encodeURIComponent(x.id)+'/intervals',c);
   x.reps=(iv.icu_intervals||[]).filter(i=>i.type==='WORK'&&i.distance>=100&&i.moving_time>=20&&i.moving_time<=900).slice(0,20).map(i=>({m:Math.round(i.distance),t:i.moving_time,hr:i.average_heartrate?Math.round(i.average_heartrate):undefined}))}catch(e){}}));
+ // long trail outings over 2 years, for the Mont-Blanc estimate; refetched once a day
+ let tr=get('trails');if(!tr||tr.at!==todayISO){try{const L=await api('/activities?oldest='+addDays(todayISO,-730)+'&newest='+todayISO,c);
+  tr={at:todayISO,L:L.filter(x=>x.moving_time>=5400&&x.distance>0&&(x.type==='TrailRun'||x.type==='Run'&&x.total_elevation_gain/(x.distance/1000)>=30)).map(x=>({d:x.start_date_local.slice(0,10),km:r1(x.distance/1000),dp:Math.round(x.total_elevation_gain||0),t:x.elapsed_time||x.moving_time}))};put('trails',tr)}catch(e){}}
  const best={};if(pc&&pc.list&&pc.list[0]){const l=pc.list[0];l.distance.forEach((d,i)=>{const k=Math.round(d);if([400,1000,2000,3000,5000,10000].includes(k))best[k]=l.values[i]})}
  return{pulled:new Date().toISOString(),best,from,name:ath&&ath.firstname||'', // only a real first name, never the username
 
@@ -42,9 +45,10 @@ async function load(c){
 }
 
 // ---------- classification ----------
-const kind=a=>a.type==='Run'?(a.laps>=5?'iv':'run'):'other'; // many laps = interval session
-const label=a=>({iv:'Fractionné',run:'Course',other:a.type==='WeightTraining'?(a.name||'Renfo'):{AlpineSki:'Ski'}[a.type]||a.type})[kind(a)];
-const actLine=a=>kind(a)==='other'?label(a)+' · '+Math.round(a.min)+' min':label(a)+' · '+a.km+' km · '+pace(a.min,a.km)+'/km · '+Math.round(a.min)+' min';
+const RUNT=t=>t==='Run'||t==='TrailRun',GYM=['WeightTraining','Workout'];
+const kind=a=>a.type==='TrailRun'?'trail':a.type==='Run'?(a.laps>=5?'iv':'run'):GYM.includes(a.type)?'gym':'other'; // many laps = interval session
+const label=a=>({iv:'Fractionné',run:'Course',trail:'Trail',gym:a.name||'Renfo',other:{AlpineSki:'Ski'}[a.type]||a.type})[kind(a)];
+const actLine=a=>kind(a)==='other'||kind(a)==='gym'?label(a)+' · '+Math.round(a.min)+' min':label(a)+' · '+a.km+' km · '+pace(a.min,a.km)+'/km · '+Math.round(a.min)+' min';
 
 let D=null,cfg=get(KS),cal=new Date(today.getFullYear(),today.getMonth(),1),selDay=todayISO;
 const extraActs={},extraEvs={};
@@ -105,19 +109,30 @@ function renderToday(){
  // week strip
  const m=monday(todayISO),acts=allActs(),pl=allEvs().filter(e=>e.cat!=='NOTE');let w='';
  ['L','M','M','J','V','S','D'].forEach((l,i)=>{const iso=addDays(m,i),da=acts.filter(a=>a.d.slice(0,10)===iso),hasPlan=pl.some(e=>e.d.slice(0,10)===iso);
-  const k=da.some(a=>kind(a)==='iv')?'iv':da.some(a=>kind(a)==='run')?'run':hasPlan?'plan':'';
-  const txt=k==='run'||k==='iv'?'✓':String(+iso.slice(8));
+  const k=da.some(a=>kind(a)==='iv')?'iv':da.some(a=>kind(a)==='trail')?'trail':da.some(a=>kind(a)==='run')?'run':hasPlan?'plan':'';
+  const txt=k==='run'||k==='iv'||k==='trail'?'✓':String(+iso.slice(8));
   w+='<div>'+l+'<b class="'+k+(iso===todayISO?' today':'')+'">'+txt+'</b></div>'});
  $('week').innerHTML=w;
- const wa=acts.filter(a=>a.type==='Run'&&monday(a.d)===m),wp=pl.filter(e=>monday(e.d)===m).length,km=wa.reduce((s,a)=>s+a.km,0);
+ const wa=acts.filter(a=>RUNT(a.type)&&monday(a.d)===m),wp=pl.filter(e=>monday(e.d)===m).length,km=wa.reduce((s,a)=>s+a.km,0);
  $('wkKm').textContent=String(r1(km)).replace('.',',')+' km · '+wa.length+' sortie'+(wa.length>1?'s':'');
  $('wkBar').style.width=(wp?Math.min(100,wa.length/wp*100):wa.length?100:0)+'%';$('wkTxt').textContent=wp?wa.length+' faite'+(wa.length>1?'s':'')+' · '+wp+' prévue'+(wp>1?'s':''):'Pas de séance prévue cette semaine';
 }
+// Mont-Blanc 90 km: 92 km + 6330 m D+ = ~155 km-effort (100 m D+ = 1 km). Riegel exponent 1.08 on km-effort, from his long outings (>=40 km-effort).
+// TRAILS0 = his long trails read on Garmin Connect (21 Dec 2026, total time); merged with what intervals.icu returns, same day = same outing
+const KE_MB=92+6330/100,TRAILS0=[{d:'2026-10-23',n:'Carcassonne Trail',km:88.62,dp:3708,t:49584},{d:'2026-07-18',n:'Vaujany Trail',km:50.9,dp:3052,t:37238}];
+const mbTrail=()=>{const by={};TRAILS0.concat((get('trails')||{}).L||[]).forEach(x=>{if(!by[x.d]||x.km>by[x.d].km)by[x.d]={n:by[x.d]&&by[x.d].n,...x}});
+ const L=Object.values(by).map(x=>({...x,ke:x.km+x.dp/100})).filter(x=>x.ke>=40).sort((p,q)=>q.ke-p.ke);if(!L.length)return null;
+ const P=L.map(x=>x.t*Math.pow(KE_MB/x.ke,1.08)).sort((p,q)=>p-q);return{lo:P[0],hi:P[P.length-1],L}};
+const mbEst=t10=>[1.12,1.18].map(e=>t10*Math.pow(KE_MB/10,e));
+const fmtD=d=>new Date(d+'T12:00').toLocaleDateString('fr-FR',{month:'short',year:'numeric'});
+const hm=s=>{const m=Math.round(s/60);return Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')};
 function renderGoals(){
- const days=d=>Math.ceil((new Date(d+'T12:00')-new Date(todayISO+'T12:00'))/864e5),pp=planProgress(),s0='2026-12-21';
- const p10=pp?Math.max(0,Math.min(100,(pp.wk-1)/pp.tot*100)):0,pmb=Math.max(0,Math.min(100,(new Date(todayISO)-new Date(s0))/(new Date(GOALS.dmb)-new Date(s0))*100));
- $('goals').innerHTML='<div class="goal"><div class="row"><b>10 km sub 40</b><span class="muted" style="font-size:13px">'+GOALS.race10+'</span></div><div class="bar"><i style="width:'+p10+'%;background:var(--iv)"></i></div></div>'+
-  '<div class="goal"><div class="row"><b>90 km du Mont-Blanc</b><span class="muted" style="font-size:13px">J-'+days(GOALS.dmb)+' · 25 juin</span></div><div class="bar"><i style="width:'+pmb+'%"></i></div></div>';
+ const days=d=>Math.ceil((new Date(d+'T12:00')-new Date(todayISO+'T12:00'))/864e5),pp=planProgress(),s0='2026-12-21',z=zones();
+ const p10=z?Math.min(100,2400/z.ten*100):0,pmb=Math.max(0,Math.min(100,(new Date(todayISO)-new Date(s0))/(new Date(GOALS.dmb)-new Date(s0))*100));
+ const gap=z?Math.round(z.ten-2400):0,mt=mbTrail(),mb=mt?[mt.lo,mt.hi]:z?mbEst(z.ten):null;const mo=Math.max(1,days(GOALS.dmb)/30.4),pLo=mb?Math.floor(Math.min(100,54000/mb[1]*100)):0,pHi=mb?Math.floor(Math.min(100,54000/mb[0]*100)):0; // % of the speed needed for sub 15 h
+ const g=(t,sub,p,col,body)=>'<details class="goal"><summary><div class="row"><b>'+t+'</b><span class="muted" style="font-size:13px">'+sub+' ›</span></div><div class="bar"><i style="width:'+p+'%'+(col?';background:'+col:'')+'"></i></div></summary><div class="gdet">'+body+'</div></details>';
+ $('goals').innerHTML=g('10 km sub 40',(z?Math.floor(p10)+' % · ':'')+GOALS.race10,p10,'var(--iv)',z?'<b>Temps estimé aujourd\'hui : '+fmt(z.ten)+'</b><br>'+(gap>0?'Encore '+fmt(gap)+' à gagner pour passer sous 40:00.':'Tu es sous 40:00, garde le cap.')+'<br><span class="muted">Barre : tu cours à '+Math.floor(p10)+' % de la vitesse sub 40 ('+fmt(z.ten/10)+'/km estimé, 4:00/km visé).</span>':'Pas encore assez de fractionné pour estimer.')+
+  g('90 km Mont-Blanc','sub 15 h'+(mb?' · '+pLo+'-'+pHi+' %':' · J-'+days(GOALS.dmb)),mb?pHi:pmb,mb?'linear-gradient(90deg,var(--accd) '+Math.round(pLo/pHi*100)+'%,var(--acc) 0)':'',mb?'<b>Temps estimé aujourd\'hui : '+hm(mb[0])+' à '+hm(mb[1])+'</b> · J-'+days(GOALS.dmb)+'<br>'+(mb[0]<=54000?'Tu es déjà sous 15 h, garde le cap.':'<b>Encore '+hm(Math.max(0,mb[0]-54000))+' à '+hm(mb[1]-54000)+' à gagner</b> pour passer sous 15 h, soit environ '+Math.round(Math.max(0,mb[0]-54000)/60/mo)+' à '+Math.round((mb[1]-54000)/60/mo)+' min par mois d\'ici la course.')+'<br>Allure moyenne : '+fmt(mb[0]/92)+' à '+fmt(mb[1]/92)+'/km aujourd\'hui, '+fmt(54000/92)+'/km pour 15 h.<br>Tu es à '+pLo+' à '+pHi+' % de la vitesse nécessaire.<br>'+(mt?'Calculé sur tes plus longs trails. Le Mont-Blanc est plus technique et en altitude : vise plutôt le haut de la fourchette.':'Aucun long trail trouvé : estimation tirée de ton 10 km, à prendre avec des pincettes.')+'<br><span class="muted">Barre foncée : estimation prudente, claire : estimation optimiste.</span>':'Pas encore assez de données pour estimer.');
 }
 const monday=iso=>{const x=new Date(iso.slice(0,10)+'T12:00');x.setDate(x.getDate()-((x.getDay()+6)%7));return localISO(x)};
 const vo2=()=>{const w=D?D.wellness:[];for(let i=w.length-1;i>=0;i--)if(w[i].vo2max)return w[i].vo2max;return null};
@@ -130,10 +145,13 @@ function zones(){
  // each rep gives a VMA estimate: short reps are run above VMA, long ones below
  const est=reps.map(r=>r.m/r.t*3.6/(r.t<=75?1.06:r.t<=150?1.03:r.t<=330?0.97:0.92)).sort((a,b)=>b-a);
  if(est.length<2)return null;
- const vma=est[Math.floor(est.length*0.2)]; // 80th percentile: best efforts without the single outlier
+ let vma=est[Math.floor(est.length*0.2)],src='reps'; // 80th percentile: best efforts without the single outlier
+ // a 5 km test (run at ~94 % of VMA) is more reliable than reps: its time is the 90-day best 5 km of the pace curve
+ const t5=allEvs().some(e=>/TEST 5 km/.test(e.name||'')&&e.d.slice(0,10)<=todayISO&&allActs().some(a=>a.type==='Run'&&a.d.slice(0,10)===e.d.slice(0,10)));
+ if(t5&&D&&D.best&&D.best[5000]){vma=5000/D.best[5000]*3.6/0.94;src='test'}
  const L=A.filter(a=>a.lthr).sort((p,q)=>p.d<q.d?-1:1).pop()||{},sv2=L.lthr||183,max=L.hrmax||202,rest=S.lr?S.lr.rhr:50;
  const sv1=Math.round(rest+0.72*(max-rest)),p=x=>fmt(3600/(vma*x)),hr=(a,b)=>a?Math.min(a,max)+'–'+Math.min(b,max):'< '+b;
- return{vma,n:reps.length,sv1,sv2,max,ten:10000/(vma*0.9/3.6),rows:[
+ return{vma,src,n:reps.length,sv1,sv2,max,ten:10000/(vma*0.9/3.6),rows:[
   ['Z1 · Récup',p(0.62)+' et +',hr(0,sv1-15)],
   ['Z2 · Footing',p(0.72)+'–'+p(0.62),hr(sv1-15,sv1)],
   ['SV1',p(0.75),hr(sv1-3,sv1+3)],
@@ -175,7 +193,7 @@ function renderCal(){
  for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const iso=localISO(d);if(i>=35&&d.getMonth()!==m)break;
   const da=acts.filter(a=>a.d.slice(0,10)===iso),de=evs.filter(e=>e.d.slice(0,10)===iso);
   s+='<button type="button" class="day'+(d.getMonth()!==m?' out':'')+(iso===todayISO?' today':'')+'" data-d="'+iso+'" aria-pressed="'+(iso===selDay)+'" aria-label="'+esc(fr(iso,{weekday:'long',day:'numeric',month:'long'}))+'"><span class="n">'+d.getDate()+'</span>'+
-   da.map(a=>'<span class="pill '+kind(a)+'">'+esc(a.type==='WeightTraining'?'Renfo':kind(a)==='other'?label(a):Math.round(a.km)+'k')+'</span>').join('')+
+   da.map(a=>'<span class="pill '+kind(a)+'">'+esc(kind(a)==='gym'?'Renfo':kind(a)==='other'?label(a):Math.round(a.km)+'k')+'</span>').join('')+
    de.map(e=>'<span class="pill plan">'+esc(abbr(e.name||e.type))+'</span>').join('')+'</button>'}
  $('cal').innerHTML=s;
  $('cal').querySelectorAll('.day').forEach(x=>x.onclick=()=>{selDay=x.dataset.d;renderCal()});
@@ -195,7 +213,7 @@ $('nextM').onclick=()=>{cal=new Date(cal.getFullYear(),cal.getMonth()+1,1);rende
 async function openAct(a){
  const B=$('actBody');B.innerHTML='';const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
  $('actT').textContent=label(a)+' · '+fr(a.d,{weekday:'long',day:'numeric',month:'long'});
- const run=a.type==='Run'&&a.km>0,stats=[['Distance',run?String(a.km).replace('.',',')+' km':null],['Durée',fmt(a.min*60)],['Allure',run?pace(a.min,a.km)+'/km':null],['FC moy.',a.hr?a.hr+' bpm':null],['FC max',a.mhr?a.mhr+' bpm':null],['D+',a.dplus?a.dplus+' m':null],
+ const run=RUNT(a.type)&&a.km>0,stats=[['Distance',run?String(a.km).replace('.',',')+' km':null],['Durée',fmt(a.min*60)],['Allure',run?pace(a.min,a.km)+'/km':null],['FC moy.',a.hr?a.hr+' bpm':null],['FC max',a.mhr?a.mhr+' bpm':null],['D+',a.dplus?a.dplus+' m':null],
   ['Charge',a.load??null],['Intensité',a.int?Math.round(a.int)+' %':null],['TRIMP',a.trimp?Math.round(a.trimp):null],['Cadence',a.cad?Math.round(a.cad*(a.cad<120?2:1))+' pas/min':null],['Foulée',a.stride?a.stride.toFixed(2)+' m':null],['Dérive cardiaque',a.dec!=null?a.dec.toFixed(1)+' %':null],['Calories',a.cal??null]].filter(x=>x[1]!=null);
  const g=el('div','agrid');stats.forEach(([k,v])=>{const c=el('div');c.append(el('span','src',k),el('b','',String(v)));g.append(c)});B.append(g);
  if(a.tz&&a.tz.some(x=>x>0)){const tot=a.tz.reduce((p,x)=>p+x,0),col=['#d9dbe3','#9fc2fb','#8fd8b5','#ffd98a','#ffc4a3','#f7a9a9','#e88'];
@@ -210,13 +228,49 @@ async function openAct(a){
 }
 $('actClose').onclick=()=>$('actSheet').close();
 
+// ---------- plan: rescale every future pace to the current VMA (paces scale with 1/VMA) ----------
+const PLAN_VMA=16.2; // VMA the plan was written with (Dec 2026 reps)
+const rePace=(l,k)=>/4:00\/km/.test(l)?l:l.replace(/(\d):(\d\d)(?=(?:-\d:\d\d)?\/km)/g,(m,a,b)=>fmt((+a*60+ +b)*k)); // sub-40 race pace stays 4:00
+async function recalPlan(btn){const z=zones(),msg=$('recalMsg');if(!z||!cfg)return;
+ if(btn.dataset.ok!=='1'){btn.dataset.ok='1';btn.textContent='Confirmer : mettre le plan à '+z.vma.toFixed(1).replace('.',',')+' km/h';return}
+ btn.disabled=true;const evs=allEvs().filter(e=>isPlan(e)&&e.d.slice(0,10)>=todayISO);let n=0;msg.textContent='Mise à jour…';
+ try{for(const e of evs){const m=(e.desc||'').match(/VMA réf\. ([\d.]+)/),k=(m?+m[1]:PLAN_VMA)/z.vma;if(Math.abs(k-1)<0.005)continue;
+   const desc=(e.desc||'').replace(/\n\(allures calées sur VMA réf\. [\d.]+ km\/h\)$/,'').split('\n').map(l=>rePace(l,k)).join('\n')+'\n(allures calées sur VMA réf. '+z.vma.toFixed(1)+' km/h)';
+   await req('/athlete/'+encodeURIComponent(cfg.id)+'/events/'+encodeURIComponent(e.id),cfg,{method:'PUT',body:JSON.stringify({description:desc})});e.desc=desc;n++}
+  msg.textContent=n?n+' séances mises à jour sur ta VMA de '+z.vma.toFixed(1).replace('.',',')+' km/h.':'Le plan est déjà calé sur ta VMA actuelle.';D=await load(cfg);put(KC,D);render()}
+ catch(e){msg.textContent=e.message+(n?' ('+n+' séances déjà mises à jour)':'')}finally{btn.disabled=false;btn.dataset.ok='';btn.textContent='Recaler le plan sur ma VMA'}}
+
+// ---------- estimated 10 km week by week: reps of each week, plus what this phone saw before ----------
+function vmaWeeks(){const H_=get('vmaHist')||{},by={};
+ allActs().forEach(a=>(a.reps||[]).forEach(r=>{if(typeof r==='object'&&r.t>0){const w=monday(a.d);(by[w]=by[w]||[]).push(r.m/r.t*3.6/(r.t<=75?1.06:r.t<=150?1.03:r.t<=330?0.97:0.92))}}));
+ Object.entries(by).forEach(([w,v])=>{if(v.length>=4){v.sort((p,q)=>q-p);H_[w]=H_[w]||+v[Math.floor(v.length*0.2)].toFixed(2)}});
+ const z=zones();if(z)H_[monday(todayISO)]=+z.vma.toFixed(2);put('vmaHist',H_);
+ return Object.keys(H_).sort().map(d=>({d,ten:+(10/(H_[d]*0.9)*60).toFixed(1)}))}
+
+// ---------- shoes: km from Strava on 21 Dec 2026, then each run goes to its shoe by type (road = Evo SL, trail = Genesis) ----------
+const SHOES0=[{n:'Adidas Adizero Evo SL',t:'Run',lbl:'Route',km:599,from:'2026-12-21',max:800},{n:'Salomon S/Lab Genesis',t:'TrailRun',lbl:'Trail',km:333,from:'2026-12-21',max:700}];
+function shoes(){const L=get('shoes2')||SHOES0,A=allActs(),k=(s,f)=>A.filter(a=>a.type===s.t&&f(a.d.slice(0,10))).reduce((p,a)=>p+a.km,0);
+ // bank runs up to yesterday. shortcut: runs older than the loaded window are missed if the app isn't opened for that long
+ L.forEach(s=>{if(!s.off){s.km=r1(s.km+k(s,d=>d>=s.from&&d<todayISO));s.from=todayISO}});put('shoes2',L);
+ return L.map(s=>({...s,now:s.off?s.km:r1(s.km+k(s,d=>d===todayISO))}))}
+function addShoe(n,t,km,max){const L=shoes().map(({now,...s})=>s);L.forEach(s=>{if(s.t===t)s.off=true}); // the new pair takes over this type's runs
+ L.unshift({n,t,lbl:t==='TrailRun'?'Trail':'Route',km,from:todayISO,max});put('shoes2',L);renderShoes()}
+function renderShoes(){const L=shoes();$('shoeList').innerHTML='';
+ $('shoeAdd').onsubmit=e=>{e.preventDefault();const n=$('shN').value.trim(),km=+$('shKm').value||0,max=+$('shMax').value||700;if(!n)return;addShoe(n,$('shT').value,km,max);e.target.reset()};
+ L.forEach((s,i)=>{const d=document.createElement('div');d.className='shoe';const top=document.createElement('div');top.className='row';const b=document.createElement('b');b.textContent=s.n;
+  const t=document.createElement('span');t.className='rb';t.textContent=s.off?'Retirée':s.lbl;if(s.off){d.style.opacity='.55';const x=document.createElement('button');x.type='button';x.className='rb x';x.textContent='×';x.setAttribute('aria-label','Supprimer '+s.n);x.onclick=()=>{put('shoes2',shoes().map(({now,...q})=>q).filter((q,j)=>j!==i));renderShoes()};top.append(x)}const left=Math.max(0,Math.round(s.max-s.now));b.innerHTML='';b.append(s.n);const rem=document.createElement('div');rem.className='rem';rem.textContent=s.off?String(s.now).replace('.',',')+' km au total':s.now>=s.max?'à remplacer':'≈ '+left+' km restants';
+  top.prepend(b,t);const bar=document.createElement('div');bar.className='bar';const f=document.createElement('i');f.style.width=Math.min(100,s.now/s.max*100)+'%';if(s.now>=s.max*0.9)f.style.background='var(--ivd)';bar.append(f);
+  const p=document.createElement('p');p.className='src';p.style.margin='6px 0 0';p.textContent=String(s.now).replace('.',',')+' / '+s.max+' km'+(s.now<s.max&&s.now>=s.max*0.9?' · bientôt en fin de vie':'');
+  d.append(top,rem,bar,p);$('shoeList').append(d)})}
+
 // ---------- charts ----------
 function chart(id,W,series,opt){
  const svg=$(id),tip=$(id.replace('Chart','Tip'));
  const draw=()=>{const w=svg.clientWidth,h=150,p=18;if(!w)return;svg.setAttribute('viewBox','0 0 '+w+' '+h);
   const all=series.flatMap(s=>W.map(x=>x[s.k]).filter(v=>v!=null));if(!all.length)return;
-  let lo=Math.min(...all),hi=Math.max(...all);if(opt.band){lo=Math.min(lo,opt.band.m-opt.band.sd);hi=Math.max(hi,opt.band.m+opt.band.sd)}if(opt.zero)lo=0;
+  let lo=Math.min(...all),hi=Math.max(...all);if(opt.band){lo=Math.min(lo,opt.band.m-opt.band.sd);hi=Math.max(hi,opt.band.m+opt.band.sd)}if(opt.zero)lo=0;if(opt.ref!=null){lo=Math.min(lo,opt.ref);hi=Math.max(hi,opt.ref)}
   const X=i=>p+i*(w-2*p)/Math.max(1,W.length-1),Y=v=>h-p-(v-lo)/(hi-lo||1)*(h-2*p);let s='';
+  if(opt.ref!=null)s+='<line x1="'+p+'" x2="'+(w-p)+'" y1="'+Y(opt.ref)+'" y2="'+Y(opt.ref)+'" stroke="var(--ivd)" stroke-width="1.5" stroke-dasharray="5 4"/>';
   if(opt.band)s+='<rect x="'+p+'" width="'+(w-2*p)+'" y="'+Y(opt.band.m+opt.band.sd)+'" height="'+(Y(opt.band.m-opt.band.sd)-Y(opt.band.m+opt.band.sd))+'" fill="currentColor" opacity=".09"/>';
   for(const se of series){
    if(se.bar){const bw=Math.max(3,(w-2*p)/W.length-3);W.forEach((x,i)=>{if(x[se.k]!=null)s+='<rect x="'+(X(i)-bw/2)+'" y="'+Y(x[se.k])+'" width="'+bw+'" height="'+(Y(lo)-Y(x[se.k]))+'" rx="2" fill="'+(opt.low&&x[se.k]<opt.low?'var(--iv)':se.c)+'"/>'})}
@@ -253,10 +307,15 @@ function drawCharts(){
  chart('rhrChart',W,[{k:'rhr',c:'var(--accd)',label:'FC repos',u:' bpm'}],{band:S.r});
  chart('loadChart',W,[{k:'ctl',c:'var(--accd)',label:'Forme'},{k:'atl',c:'var(--iv)',label:'Fatigue'}],{zero:1});
  const V=W.filter(x=>x.vo2max);if(V.length){$('vo2Big').innerHTML=V[V.length-1].vo2max+' <small>ml/kg/min · '+(V.length>1?(V[V.length-1].vo2max-V[0].vo2max>=0?'+':'')+(V[V.length-1].vo2max-V[0].vo2max)+' depuis le '+esc(fr(V[0].d)):'')+'</small>';chart('vo2Chart',V,[{k:'vo2max',c:'var(--accd)',label:'VO2 max'}],{})}
- const nW=Math.min(Math.ceil(RANGE/7),Math.ceil((new Date(todayISO)-new Date((AC[0]||{d:todayISO}).d.slice(0,10)))/6048e5)+1,520),K=[];for(let i=nW-1;i>=0;i--){const m=addDays(monday(todayISO),-7*i);K.push({d:m,km:r1(AC.filter(a=>a.type==='Run'&&monday(a.d)===m).reduce((s,a)=>s+a.km,0))})}
+ const nW=Math.min(Math.ceil(RANGE/7),Math.ceil((new Date(todayISO)-new Date((AC[0]||{d:todayISO}).d.slice(0,10)))/6048e5)+1,520),K=[];for(let i=nW-1;i>=0;i--){const m=addDays(monday(todayISO),-7*i);const wk=AC.filter(a=>monday(a.d)===m);K.push({d:m,km:r1(wk.filter(a=>RUNT(a.type)).reduce((s,a)=>s+a.km,0)),dp:Math.round(wk.filter(a=>RUNT(a.type)||a.type==='Hike').reduce((s,a)=>s+(a.dplus||0),0))})}
  $('kmBig').innerHTML=String(K[K.length-1].km).replace('.',',')+' km <small>cette semaine'+(()=>{const p=K.slice(0,-1).filter(x=>x.km>0);return p.length?' · moy. '+(p.reduce((s,x)=>s+x.km,0)/p.length).toFixed(0)+' km':''})()+'</small>';chart('kmChart',K,[{k:'km',c:'var(--run)',label:'Semaine',u:' km',bar:1}],{zero:1});
+ $('dpBig').innerHTML=K[K.length-1].dp+' m <small>cette semaine'+(()=>{const p=K.slice(0,-1).filter(x=>x.dp>0);return p.length?' · moy. '+Math.round(p.reduce((s,x)=>s+x.dp,0)/p.length)+' m':''})()+'</small>';chart('dpChart',K,[{k:'dp',c:'var(--trail)',label:'Semaine',u:' m',bar:1}],{zero:1});
  const z=zones();$('zones').innerHTML=z?'<h3>Tes zones (estimées)</h3><div class="big">'+z.vma.toFixed(1).replace('.',',')+' <small>km/h de VMA · 10 km estimé ~'+fmt(z.ten)+'</small></div><table class="zt"><tr><th>Zone</th><th>Allure /km</th><th>FC</th></tr>'+z.rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td>'+esc(r[2])+'</td></tr>').join('')+'</table><p class="src">VMA estimée sur tes '+z.n+' dernières répétitions de fractionné, mise à jour à chaque séance. SV2 = FC seuil d\'intervals.icu, SV1 = 72 % de ta FC de réserve. Estimations : un test d\'effort reste plus précis.</p>':'<h3>Tes zones</h3><p class="muted">Pas encore assez de fractionné enregistré pour estimer tes allures.</p>';
  $('allT').innerHTML='<tr><th>Mesure</th><th>Dernière valeur</th><th>Date</th></tr>'+Object.keys(LBL).map(k=>{for(let i=W.length-1;i>=0;i--)if(W[i][k]!=null)return'<tr><td>'+LBL[k]+'</td><td>'+esc(W[i][k])+'</td><td>'+esc(fr(W[i].d))+'</td></tr>';return''}).join('');
+ if(z){$('zones').insertAdjacentHTML('beforeend','<p class="src" style="margin:4px 0 0">'+(z.src==='test'?'VMA tirée de ton test 5 km.':'Après ton test 5 km, la VMA sera tirée de ton chrono.')+'</p><button type="button" id="recal" style="width:100%;margin-top:10px">Recaler le plan sur ma VMA</button><p class="msg" id="recalMsg"></p>');$('recal').onclick=e=>recalPlan(e.currentTarget)}
+ const T=vmaWeeks();$('tenBig').innerHTML=T.length?fmt(T[T.length-1].ten*60)+' <small>estimé sur 10 km · objectif 40:00</small>':'—';
+ if(T.length>1)chart('tenChart',T,[{k:'ten',c:'var(--accd)',label:'10 km estimé',u:' min'}],{ref:40});else $('tenTip').textContent='La courbe se remplit semaine après semaine.';
+ renderShoes();
  const B=D.best||{},t=240,pk=d=>B[d]/(d/1000);
  const rows=[['Objectif sub 40',t,'var(--iv)']].concat([['400','Meilleur 400 m'],['1000','Meilleur 1 km'],['5000','Meilleur 5 km']].filter(r=>B[r[0]]).map(r=>[r[1],pk(r[0]),'var(--run)']));
  $('gap').innerHTML='<h3>Allure au km</h3>'+rows.map(r=>'<div class="r"><span>'+esc(r[0])+'</span><div class="t"><i style="width:'+Math.min(100,t/r[1]*100)+'%;background:'+r[2]+'"></i></div><b>'+fmt(r[1])+'</b></div>').join('')+(B['1000']?'<p class="src">Meilleurs efforts continus sur 90 jours, mesurés par intervals.icu. Tes répétitions de fractionné, plus rapides, sont dans le calendrier.</p>':'');
@@ -275,6 +334,7 @@ function ctx(){
  'Récupération et forme 14 j (JSON : hrv, rhr = FC repos, sleepH, ctl = forme, atl = fatigue, plus tout ce que la montre fournit) : '+JSON.stringify(W.slice(-14))+'\n'+
  'Séances 4 semaines (JSON ; iv = blocs détectés, reps = répétitions, tz = secondes par zone FC, int = intensité, load = charge) : '+JSON.stringify(A.map(a=>({d:a.d.slice(0,10),k:label(a),km:a.km||undefined,min:a.min,hr:a.hr||undefined,load:a.load||undefined,int:a.int||undefined,dplus:a.dplus||undefined,tz:a.tz||undefined,iv:a.iv||undefined,reps:a.reps?a.reps.map(r=>typeof r==='string'?r:r.m+'m@'+fmt(r.t/r.m*1000)+'/km'+(r.hr?' '+r.hr+'bpm':'')):undefined,note:a.note||undefined})))+'\n'+
  'Plan prévu 7 j (JSON) : '+JSON.stringify(P.map(e=>({d:e.d.slice(0,10),n:e.name,desc:e.desc})))+'\n'+
+ 'Chaussures (km) : '+shoes().map(x=>x.n+' ('+x.lbl.toLowerCase()+') '+x.now).join(', ')+'\n'+
  'Meilleurs efforts course 90 j (secondes) : '+JSON.stringify(D?D.best:{})+'\n';
 }
 async function handoff(text){

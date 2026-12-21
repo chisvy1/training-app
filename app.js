@@ -119,9 +119,11 @@ function renderToday(){
  const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
  if(evs.length)evs.forEach(e=>{body.append(el('h2','',e.name||e.type));let skipEls=[];
   if(isPlan(e)&&!done.length&&cfg){const sk=el('button','skipb','Je ne peux pas aujourd\'hui');sk.type='button';const box=el('div','skipbox');box.hidden=true;
-   const t=isHard(e.name)?moveTarget(e,allEvs()):null;
-   box.append(el('p','',isHard(e.name)?(t?'La séance passe '+fr(t.d,{weekday:'long',day:'numeric'})+', à la place de « '+t.name+' ». Rien ne se colle à une autre séance dure.':'Pas de place cette semaine sans coller deux séances dures : on la saute, le plan reprend normalement.'):'La séance est simplement retirée.'));
-   const btn=(x,m)=>{const b=el('button',m==='easy'?'main':'',x);b.type='button';b.onclick=()=>{box.querySelectorAll('button').forEach(z=>z.disabled=true);skipToday(e,m)};return b};
+   const ok=isHard(e.name)?moveTargets(e,allEvs()):[];let t=bestTarget(e,ok);const info=el('p','');
+   const say=()=>{info.textContent=isHard(e.name)?(t?'La séance passe '+fr(t.d,{weekday:'long',day:'numeric'})+', à la place de « '+t.name+' ».':'Pas de place cette semaine sans coller deux séances dures : on la saute, le plan reprend normalement.'):'La séance est simplement retirée.'};say();box.append(info);
+   if(ok.length>1){const ch=el('div','skipdays');ok.forEach(x=>{const b=el('button','',fr(x.d,{weekday:'short',day:'numeric'}));b.type='button';b.setAttribute('aria-pressed',x===t);
+    b.onclick=()=>{t=x;ch.querySelectorAll('button').forEach(z=>z.setAttribute('aria-pressed',z===b));say()};ch.append(b)});box.append(el('div','src','Ou choisis le jour :'),ch)}
+   const btn=(x,m)=>{const b=el('button',m==='easy'?'main':'',x);b.type='button';b.onclick=()=>{box.querySelectorAll('button').forEach(z=>z.disabled=true);skipToday(e,m,t)};return b};
    const row=el('div','skiprow');if(isHard(e.name))row.append(btn('Footing facile à la place','easy'));row.append(btn('Repos aujourd\'hui','rest'));
    const no=el('button','','Garder la séance');no.type='button';no.onclick=()=>{box.hidden=true;sk.hidden=false};row.append(no);
    box.append(row,el('p','msg',''));box.lastChild.id='skipMsg';sk.onclick=()=>{box.hidden=false;sk.hidden=true};skipEls=[sk,box]}if(e.min)body.append(el('div','muted','≈ '+e.min+' min'));
@@ -196,11 +198,12 @@ const isPlan=e=>(e.ext||'').startsWith('plan-');
 const isHard=n=>!/^Footing/.test(n||'')&&/VMA|4×4|TEST|Pyramide|× \d+ m\b|× \d+ km/i.test(n||'');
 // where a skipped hard session goes: a later day this week (Mon-Sat, never Thu/Sun) holding an easy plan session (never the long run),
 // with no hard session the day before or after; 2+ days later preferred so the body recovers. null = skip it this week
-function moveTarget(e,evs){const d0=e.d.slice(0,10),sat=addDays(d0,6-((new Date(d0+'T12:00').getDay()+6)%7)),
+function moveTargets(e,evs){const d0=e.d.slice(0,10),sat=addDays(d0,6-((new Date(d0+'T12:00').getDay()+6)%7)),
  pl=evs.filter(x=>isPlan(x)&&x.id!==e.id),hardOn=d=>pl.some(x=>x.d.slice(0,10)===d&&isHard(x.name));
  const ok=pl.filter(x=>{const d=x.d.slice(0,10),wd=new Date(d+'T12:00').getDay();return d>d0&&d<=sat&&wd!==4&&wd!==0&&!isHard(x.name)&&!/longue/i.test(x.name)&&!hardOn(addDays(d,-1))&&!hardOn(addDays(d,1))}).sort((a,b)=>a.d<b.d?-1:1);
- return ok.find(x=>x.d.slice(0,10)>=addDays(d0,2))||ok[0]||null}
-async function skipToday(e,mode){const a='/athlete/'+encodeURIComponent(cfg.id)+'/events/',t=isHard(e.name)?moveTarget(e,allEvs()):null,msg=$('skipMsg');msg.textContent='Mise à jour…';
+ return ok}
+const bestTarget=(e,ok)=>ok.find(x=>x.d.slice(0,10)>=addDays(e.d.slice(0,10),2))||ok[0]||null;
+async function skipToday(e,mode,t){const a='/athlete/'+encodeURIComponent(cfg.id)+'/events/',msg=$('skipMsg');msg.textContent='Mise à jour…';
  try{if(t)await req(a+encodeURIComponent(t.id),cfg,{method:'PUT',body:JSON.stringify({name:e.name,description:e.desc||'',moving_time:(e.min||0)*60})});
   if(mode==='easy')await req(a+encodeURIComponent(e.id),cfg,{method:'PUT',body:JSON.stringify({name:'Footing facile 1 h · 5:30-5:50',description:'60 min en footing Z2 (5:30-5:50/km, FC sous 158)\nÀ la place de : '+e.name+'. Coupe à 40 min si ça tire.',moving_time:3600})});
   else await req(a+encodeURIComponent(e.id),cfg,{method:'DELETE'}).catch(x=>{if(x.status!==404)throw x});

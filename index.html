@@ -53,7 +53,9 @@ label.src{display:grid;gap:4px}
 .tile .lbl{color:var(--mute)}.tile b{display:block;font-size:28px;font-weight:800;letter-spacing:-.5px;margin-top:2px}.tile b small{font-size:14px;color:var(--mute);font-weight:600}
 .tile .dl{font-size:12px;font-weight:600;color:var(--okd);margin-top:1px}.tile .dl.n{color:var(--ivd)}.tile svg{width:100%;height:38px;display:block;margin-top:6px}
 .bar{height:8px;border-radius:4px;background:var(--fill);margin-top:10px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--accd);border-radius:4px}
-.goal{margin-top:10px}#v-form .card[hidden]{display:none}#fsub button,#range button{font-size:13px;padding:0 2px;white-space:nowrap}.shoeadd{display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.shoeadd .row2{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.shoeadd input,.shoeadd select{min-width:0}.goal summary{list-style:none;cursor:pointer}.goal summary::-webkit-details-marker{display:none}.gdet{margin-top:8px;padding:10px 12px;background:var(--fill);border-radius:12px;font-size:14px;line-height:1.45}.rem{font-size:20px;font-weight:700;margin:6px 0 4px}
+.goal{margin-top:10px}.hero .ready{display:grid;grid-template-columns:74px 1fr;gap:14px;align-items:center;width:100%;background:none;border:0;padding:0;text-align:left;color:inherit;min-height:0;font:inherit}.hero .session{margin-top:14px;padding-top:14px;border-top:1px solid var(--fill)}.hero #planBody h2{font-size:22px;margin:4px 0 2px}.hbtns{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:12px}.hbtns button{margin:0;min-height:46px;height:46px;padding-top:0;padding-bottom:0}#renfoBtn{padding:0 16px}#renfoBtn.on{background:var(--gym)}
+.mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:10px}.mt{background:var(--fill);border:0;border-radius:14px;padding:10px 2px;text-align:center;color:inherit;font:inherit;min-height:0}.mt span{display:block;font-size:11px;font-weight:600;color:var(--mute)}.mt b{display:block;font-size:19px;margin:1px 0}.mt i{display:block;font-style:normal;font-size:11px;font-weight:700;color:var(--okd)}.mt i.n{color:var(--warnd)}.mt i.z{color:var(--mute)}
+#v-form .card[hidden]{display:none}#fsub button,#range button{font-size:13px;padding:0 2px;white-space:nowrap}.shoeadd{display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.shoeadd .row2{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.shoeadd input,.shoeadd select{min-width:0}.goal summary{list-style:none;cursor:pointer}.goal summary::-webkit-details-marker{display:none}.gdet{margin-top:8px;padding:10px 12px;background:var(--fill);border-radius:12px;font-size:14px;line-height:1.45}.rem{font-size:20px;font-weight:700;margin:6px 0 4px}
 button.link{background:none;min-height:32px;padding:0;color:var(--accd);font-size:14px;font-weight:600}
 .chips2{display:flex;gap:8px;margin-top:6px}.shoe{padding:10px 0;border-top:1px solid var(--line)}.shoe:first-child{border-top:0}.shoe .rb[aria-pressed=true]{background:var(--acc);color:var(--accink)}.chips2{flex-wrap:wrap}.chips2 button{flex:1 1 40%;min-height:40px;font-size:14px}.chips2 button[aria-pressed=true]{background:var(--acc);color:var(--accink)}
 .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--fill);border-radius:12px;padding:4px;margin-top:12px}.seg button{min-height:36px;font-size:14px;background:transparent;border-radius:9px}.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px #0001}.goal .row b{font-size:15px}
@@ -63,11 +65,11 @@ button.link{background:none;min-height:32px;padding:0;color:var(--accd);font-siz
 .session ol{margin:10px 0 0;padding-left:20px;color:var(--mute)}.session li{margin:3px 0}
 .session .done{margin:10px 0 0;font-weight:600;color:var(--okd)}.session .vs{margin:4px 0 0;font-size:14px;color:var(--mute)}
 .prog{margin:0 0 12px}.prog span{font-size:13px;font-weight:600;color:var(--mute)}.prog div{height:6px;border-radius:3px;background:var(--fill);margin-top:6px}.prog i{display:block;height:100%;border-radius:3px;background:var(--accd)}.prog[hidden]{display:none}
-.session .main{margin-top:14px}.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.session .hbtns .main{margin-top:0}.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;font-size:12px;color:var(--mute)}
-.week b{display:grid;place-items:center;margin:6px auto 0;width:30px;height:30px;border-radius:50%;font-size:12px;color:var(--ink);border:2px solid var(--line)}
+.week b{display:grid;place-items:center;margin:6px auto 0;width:34px;height:34px;border-radius:50%;font-size:12px;color:var(--ink);border:2px solid var(--line)}
 .week b.run{background:var(--run);border-color:var(--run)}.week b.trail{background:var(--trail);border-color:var(--trail)}.week b.iv{background:var(--iv);border-color:var(--iv)}
-.week b.plan{border-style:dashed;border-color:var(--mute)}
+.week b.plan{border-style:dashed;border-color:var(--accd);font-size:10.5px}.week b.plan.hard{border-color:var(--ivd)}
 .week b.today{outline:2px solid var(--accd);outline-offset:2px}
 .goals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
 .goals div{background:var(--card);border-radius:14px;padding:10px 12px;font-size:12px;color:var(--mute)}
@@ -75,22 +77,22 @@ button.link{background:none;min-height:32px;padding:0;color:var(--accd);font-siz
 .msg{font-size:14px;margin:8px 0 0;min-height:18px;color:var(--mute)}
 </style>
 <section class="view on" id="v-today">
-  <div class="top"><div><small id="date"></small><h1 id="hello">Bonjour</h1></div></div>
-  <button type="button" class="card ready" data-go="f-hrv" aria-label="Forme du jour, détail dans Forme">
-    <svg viewBox="0 0 104 104" width="96" height="96" aria-hidden="true"><circle cx="52" cy="52" r="44" fill="none" stroke="var(--fill)" stroke-width="11"/><circle id="ring" cx="52" cy="52" r="44" fill="none" stroke="var(--okd)" stroke-width="11" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5" transform="rotate(-90 52 52)"/><text id="score" x="52" y="60" text-anchor="middle" font-size="28" font-weight="800" fill="currentColor">–</text></svg>
+  <div class="top"><div><small id="date"></small><h1 id="hello">Bonjour Baptiste</h1></div></div>
+  <div class="card hero">
+  <button type="button" class="ready" data-go="f-hrv" aria-label="Forme du jour, détail dans Forme">
+    <svg viewBox="0 0 104 104" width="74" height="74" aria-hidden="true"><circle cx="52" cy="52" r="44" fill="none" stroke="var(--fill)" stroke-width="11"/><circle id="ring" cx="52" cy="52" r="44" fill="none" stroke="var(--okd)" stroke-width="11" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5" transform="rotate(-90 52 52)"/><text id="score" x="52" y="60" text-anchor="middle" font-size="28" font-weight="800" fill="currentColor">–</text></svg>
     <div><div class="lbl">Forme du jour</div><div id="readyT" class="rt">…</div><div id="readyD" class="muted" style="font-size:13px"></div></div>
   </button>
-  <div class="card session"><div class="row"><div class="lbl">Séance du jour</div><span class="pillw" id="wk" hidden></span></div>
+  <div class="session"><div class="row"><div class="lbl">Séance du jour</div><span class="pillw" id="wk" hidden></span></div>
     <div class="prog" id="prog" hidden><span></span><div><i></i></div></div>
     <div id="planBody"></div>
-    <button class="main" id="askPlan" type="button" style="margin-top:12px">Valider avec le coach</button>
-  </div>
-  <div class="card d-renfo"><h3>Renfo du jour</h3><p class="src" id="renfoState" style="margin:4px 0 0"></p>
+    <div class="hbtns"><button class="main" id="askPlan" type="button">Valider avec le coach</button><button type="button" id="renfoBtn" aria-expanded="false" aria-controls="renfoBox">+ Renfo</button></div>
+    <div id="renfoBox" hidden><p class="src" id="renfoState" style="margin:10px 0 0"></p>
     <div class="chips2" id="renfo"><button type="button" data-r="Renfo">Renfo</button><button type="button" data-r="Calisthénie">Calisthénie</button><button type="button" data-r="Haltères">Haltères</button><button type="button" data-r="Workout">Workout</button></div>
     <p class="msg" id="renfoMsg" style="margin:6px 0 0;min-height:0"></p></div>
-  <div class="tiles" id="tiles"></div>
-  <div class="card d-week"><div class="row"><h3>Cette semaine</h3><b id="wkKm" style="font-size:14px"></b></div><div class="week" id="week" style="margin-top:8px"></div><div class="bar"><i id="wkBar"></i></div><p class="src" id="wkTxt" style="margin:6px 0 0"></p></div>
-  <div class="tiles" id="tiles2"></div>
+  </div></div>
+  <div class="card mini" id="tiles"></div>
+  <div class="card d-week"><div class="row"><h3>Cette semaine</h3><span id="wkKm" class="muted" style="font-size:13px"></span></div><div class="week" id="week" style="margin-top:10px"></div></div>
   <div class="card d-goals"><h3>Objectifs</h3><div id="goals"></div></div>
   <div class="card d-ask"><h3>Une question au coach</h3>
     <form id="ask" style="display:grid;gap:8px;margin-top:10px"><textarea id="q" rows="2" placeholder="Ex. j'ai mal au mollet, je fais quoi ?"></textarea><button type="submit">Envoyer à Claude</button></form>
@@ -208,7 +210,7 @@ button.tapd{background:none;padding:0;min-height:0;text-align:left;margin:10px 0
  .wrap{max-width:1180px;padding:28px 24px 48px}
  .view.on{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px;align-items:start}
  .view.on>*{grid-column:span 12;margin-top:0}
- #v-today .ready,#v-today .d-renfo{grid-column:span 6}#v-today .session{grid-column:span 6;grid-row:span 2}
+ #v-today .hero{grid-column:span 7;grid-row:span 2}#v-today #tiles,#v-today .d-week{grid-column:span 5}
  #v-today .d-goals,#v-today .d-ask{grid-column:span 6}
  #v-form .card{grid-column:span 6}#v-form #zones,#v-form #f-all,#v-form #f-hist{grid-column:span 12}
  #v-cal .cal,#v-cal .calh,#v-cal .legend{grid-column:span 8}#v-cal .d-day{grid-column:9/13;grid-row:2/5}
@@ -222,8 +224,8 @@ button.tapd{background:none;padding:0;min-height:0;text-align:left;margin:10px 0
  body nav.tabs{width:232px;padding:36px 14px}
  body nav.tabs button{flex-direction:row;justify-content:flex-start;gap:12px;font-size:15px;padding:0 14px;min-height:46px}
  .wrap{padding:36px 36px 56px}.view.on{gap:16px}
- #v-today .ready,#v-today .d-renfo{grid-column:span 5}#v-today .session{grid-column:span 7}
- #v-today #tiles{grid-template-columns:repeat(4,minmax(0,1fr))}#v-today .d-week{grid-column:span 7}#v-today #tiles2{grid-column:span 5}
+ #v-today .hero{grid-column:span 7}
+ #v-today #tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
  .day{min-height:96px}.pill{font-size:11.5px}#v-set .card,#v-set>button,#v-set>p{grid-column:span 7}
 }
 </style>

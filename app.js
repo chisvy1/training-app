@@ -87,20 +87,41 @@ function render(){
  renderToday();renderGoals();renderRenfo();if($('v-cal').classList.contains('on'))renderCal();if($('v-form').classList.contains('on'))drawCharts();
 }
 // short label of a planned session for the week strip: VMA, 4×4, Test, 3×2k, 12k, 40'
-const shortEv=e=>{const n=e.name||'',k=n.match(/(\d+) × (\d+) km/),l=n.match(/(\d+) km/);return /VMA/.test(n)?'VMA':/4×4/.test(n)?'4×4':/TEST/i.test(n)?'Test':k?k[1]+'×'+k[2]+'k':/longue/i.test(n)&&l?l[1]+'k':e.min?e.min+"'":'•'};
+const shortEv=e=>{const n=e.name||'',k=n.match(/(\d+) × (\d+) km/),l=n.match(/(\d+) km/);return /Pyramide/.test(n)?'Pyra':/500 m/.test(n)?'500':/VMA/.test(n)?'VMA':/4×4/.test(n)?'4×4':/TEST/i.test(n)?'Test':k?k[1]+'×'+k[2]+'k':/longue/i.test(n)&&l?l[1]+'k':e.min?e.min+"'":'•'};
 // score counts up once per page load (render runs again when fresh data arrives)
 let counted=false;function countUp(el,v){if(counted||matchMedia('(prefers-reduced-motion: reduce)').matches){el.textContent=v;return}counted=true;const t0=performance.now();
  const f=t=>{const p=Math.min(1,(t-t0)/900);el.textContent=Math.round(v*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
+// guided view of a plain-text planned session: a strip shaped like the workout (width = time, height = intensity) + the steps
+const secOf=p=>{const [a,b]=p.split(':');return +a*60+ +b},inten=p=>Math.max(.08,Math.min(1,(360-p)/(360-200)));
+function steps(desc){const S=[],notes=[];
+ desc.split('\n').map(l=>l.trim()).filter(Boolean).forEach(l=>{if(/^\(allures/.test(l))return;
+  const rec=l.match(/récup (\d+)(?::(\d\d))? (min|s)/),rs=rec?(rec[3]==='s'?+rec[1]:+rec[1]*60+(+rec[2]||0)):/retour en marchant/.test(l)?45:0;
+  let m=l.match(/^(?:(\d+) × )?(\d+(?:,\d+)?) (m|km|min|s)\b.*?(\d:\d\d)(?:-\d:\d\d)?\/km/),c=l.match(/^(\d+) côtes de (\d+) s/),w=l.match(/^(\d+) min/);
+  if(m){const n=+(m[1]||1),a=+m[2].replace(',','.'),p=secOf(m[4]),t=m[3]==='m'?a/1000*p:m[3]==='km'?a*p:m[3]==='min'?a*60:a,i=inten(p);
+   S.push({l,pace:m[4],seg:Array.from({length:n},(_,k)=>[[t,i]].concat(rs&&(k<n-1||n===1)?[[rs,.1]]:[])).flat(),i});
+   const st=l.match(/^\d+ min/);if(st&&m[3]!=='min')S[S.length-1].seg.unshift([+st[0].split(' ')[0]*60,.15])}
+  else if(c){const n=+c[1];S.push({l,seg:Array.from({length:n},()=>[[+c[2],.9],[60,.1]]).flat(),i:.9})}
+  else if(w)S.push({l,seg:[[+w[1]*60,.15]],i:.15,wu:1});else notes.push(l)});
+ return{S,notes}}
+function guide(desc){const {S,notes}=steps(desc),wrap=document.createElement('div');wrap.className='guide';if(!S.length){wrap.textContent=desc;return wrap}
+ const tot=S.reduce((a,s)=>a+s.seg.reduce((b,x)=>b+x[0],0),0),fr=document.createElement('div');fr.className='frise';fr.setAttribute('aria-hidden','true');
+ S.forEach(s=>s.seg.forEach(([t,i])=>{const b=document.createElement('i');b.style.flexGrow=t;b.style.height=(8+i*34)+'px';b.className=i>.6?'w':i>.3?'m':'e';fr.append(b)}));
+ const tl=document.createElement('div');tl.className='gtot';tl.textContent='≈ '+Math.round(tot/60)+' min';
+ const ol=document.createElement('ol');S.forEach((s,k)=>{const li=document.createElement('li');li.className=s.i>.6?'w':s.i>.3?'m':'e';
+  const lab=s.wu&&S.length>1?(k===0?'Échauffement':k===S.length-1?'Retour au calme':''):'';
+  if(lab){const b=document.createElement('b');b.textContent=lab;li.append(b)}
+  const t=document.createElement('span');t.textContent=s.pace?s.l.replace(/ en trottinant/,'').replace(/ (?:à|vers|jusqu'à ~?) ?\d:\d\d(?:-\d:\d\d)?\/km/,'').replace(/ \(Z2, [^)]*\)/,''):s.l;li.append(t);
+  if(s.pace){const p=document.createElement('em');p.textContent=s.pace+'/km';li.append(p)}ol.append(li)});
+ wrap.append(fr,ol);notes.forEach(n=>{const p=document.createElement('p');p.className='gnote';p.textContent=n;wrap.append(p)});return wrap}
 function renderToday(){
  const evs=allEvs().filter(e=>e.d.slice(0,10)===todayISO&&e.cat!=='NOTE'),done=allActs().filter(a=>a.d.slice(0,10)===todayISO);
  const body=$('planBody');body.innerHTML='';
  const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
  if(evs.length)evs.forEach(e=>{body.append(el('h2','',e.name||e.type));if(e.min)body.append(el('div','muted','≈ '+e.min+' min'));
   const ch=el('div','chips'),m=(e.desc||'').match(/(\d+ × \d+ (?:m|km|min)) à (\d:\d\d\/km)/),r=(e.desc||'').match(/récup ([^\n,]+?)(?: en trottinant| en marchant)?(?:\n|$)/),hb=(e.desc||'').match(/(\d{3}-\d{3}) bpm/),z=zones();
-  if(m)ch.append(el('span','c-p',m[1]+' à '+m[2]));if(r)ch.append(el('span','c-r','Récup '+r[1]));
   const hr=hb?hb[1]+' bpm':z?(/VMA|Activation/.test(e.name)?'FC '+(z.sv2+5)+'+':/Seuil/.test(e.name)?'FC '+(z.sv2-5)+'-'+(z.sv2+2):/Footing|Sortie|SL/.test(e.name)?'FC < '+z.sv1:''):'';if(hr)ch.append(el('span','c-h',hr));
   if(ch.childNodes.length)body.append(ch);
-  const lines=(e.desc||'').split('\n').map(l=>l.trim()).filter(Boolean);if(lines.length){const ol=el('ol');lines.forEach(l=>ol.append(el('li','',l.replace(/^- /,''))));body.append(ol)}});
+  body.append(guide(e.desc||''))});
  else{const nx=allEvs().filter(e=>e.cat!=='NOTE'&&e.d.slice(0,10)>todayISO).sort((a,b)=>a.d<b.d?-1:1)[0];
   body.append(el('h2','',done.length?'Séance faite':'Repos'),el('div','muted',nx?(nx.d.slice(0,10)===addDays(todayISO,1)?'Demain':fr(nx.d,{weekday:'long',day:'numeric',month:'short'}))+' : '+nx.name:'Rien de prévu au plan.'))}
  if(done.length){done.forEach(a=>{const b=el('button','done tapd','✓ Fait : '+actLine(a)+' ›');b.type='button';b.onclick=()=>openAct(a);body.append(b)});evs.forEach(e=>{const c=vsPlan(e,done);if(c)body.append(el('p','vs',c))})}
@@ -112,7 +133,7 @@ function renderToday(){
  const m=monday(todayISO),acts=allActs(),pl=allEvs().filter(e=>e.cat!=='NOTE');let w='';
  ['L','M','M','J','V','S','D'].forEach((l,i)=>{const iso=addDays(m,i),da=acts.filter(a=>a.d.slice(0,10)===iso),ev=pl.find(e=>e.d.slice(0,10)===iso),hasPlan=!!ev;
   const k=da.some(a=>kind(a)==='iv')?'iv':da.some(a=>kind(a)==='trail')?'trail':da.some(a=>kind(a)==='run')?'run':hasPlan?'plan':'';
-  const hard=ev&&/VMA|4×4|TEST|× \d+ km/i.test(ev.name),txt=k==='run'||k==='iv'||k==='trail'?'✓':k==='plan'?shortEv(ev):String(+iso.slice(8));
+  const hard=ev&&/VMA|4×4|TEST|Pyramide|500 m|× \d+ km/i.test(ev.name),txt=k==='run'||k==='iv'||k==='trail'?'✓':k==='plan'?shortEv(ev):String(+iso.slice(8));
   w+='<div>'+l+'<b class="'+k+(k==='plan'&&hard?' hard':'')+(iso===todayISO?' today':'')+'">'+esc(txt)+'</b></div>'});
  $('week').innerHTML=w;
  const wa=acts.filter(a=>RUNT(a.type)&&monday(a.d)===m),wp=pl.filter(e=>monday(e.d)===m).length,km=wa.reduce((s,a)=>s+a.km,0);
@@ -231,13 +252,15 @@ $('actClose').onclick=()=>$('actSheet').close();
 
 // ---------- plan: rescale every future pace to the current VMA (paces scale with 1/VMA) ----------
 const PLAN_VMA=16.2; // VMA the plan was written with (Dec 2026 reps)
+// names carry paces as '· 3:30-3:52' without /km; scale those too, except the 4:00 race pace
+const reName=(n,k)=>/4:00/.test(n)?n:n.replace(/(· (?:vise |fin à )?)(\d:\d\d)(?:-(\d:\d\d))?$/,(m,p,a,b)=>{const f=x=>fmt((+x.split(':')[0]*60+ +x.split(':')[1])*k);return p+f(a)+(b?'-'+f(b):'')});
 const rePace=(l,k)=>/4:00\/km/.test(l)?l:l.replace(/(\d):(\d\d)(?=(?:-\d:\d\d)?\/km)/g,(m,a,b)=>fmt((+a*60+ +b)*k)); // sub-40 race pace stays 4:00
 async function recalPlan(btn){const z=zones(),msg=$('recalMsg');if(!z||!cfg)return;
  if(btn.dataset.ok!=='1'){btn.dataset.ok='1';btn.textContent='Confirmer : mettre le plan à '+z.vma.toFixed(1).replace('.',',')+' km/h';return}
  btn.disabled=true;const evs=allEvs().filter(e=>isPlan(e)&&e.d.slice(0,10)>=todayISO);let n=0;msg.textContent='Mise à jour…';
  try{for(const e of evs){const m=(e.desc||'').match(/VMA réf\. ([\d.]+)/),k=(m?+m[1]:PLAN_VMA)/z.vma;if(Math.abs(k-1)<0.005)continue;
    const desc=(e.desc||'').replace(/\n\(allures calées sur VMA réf\. [\d.]+ km\/h\)$/,'').split('\n').map(l=>rePace(l,k)).join('\n')+'\n(allures calées sur VMA réf. '+z.vma.toFixed(1)+' km/h)';
-   await req('/athlete/'+encodeURIComponent(cfg.id)+'/events/'+encodeURIComponent(e.id),cfg,{method:'PUT',body:JSON.stringify({description:desc})});e.desc=desc;n++}
+   await req('/athlete/'+encodeURIComponent(cfg.id)+'/events/'+encodeURIComponent(e.id),cfg,{method:'PUT',body:JSON.stringify({description:desc,name:reName(e.name||'',k)})});e.desc=desc;e.name=reName(e.name||'',k);n++}
   msg.textContent=n?n+' séances mises à jour sur ta VMA de '+z.vma.toFixed(1).replace('.',',')+' km/h.':'Le plan est déjà calé sur ta VMA actuelle.';D=await load(cfg);put(KC,D);render()}
  catch(e){msg.textContent=e.message+(n?' ('+n+' séances déjà mises à jour)':'')}finally{btn.disabled=false;btn.dataset.ok='';btn.textContent='Recaler le plan sur ma VMA'}}
 

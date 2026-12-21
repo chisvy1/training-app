@@ -70,7 +70,7 @@ function render(){
   const sc=Math.max(0,Math.min(100,Math.round(60+12*zh-8*zr+5*Math.min(zs,1))));S.score=sc;
   st=sc>=75?['ok','Prêt à charger']:sc>=55?['warn','Séance normale, sans forcer']:['bad','Récupère aujourd\'hui'];
   st[2]=(zh>=0?'HRV au-dessus':'HRV sous')+' de ta normale, '+(S.ls?String(S.ls.sleepH).replace('.',',')+' h de sommeil':'sommeil inconnu')+', FC repos '+(zr<=0?'basse':'haute')+'.';
-  $('score').textContent=sc;$('ring').style.strokeDashoffset=276.5*(1-sc/100);$('ring').style.stroke={ok:'var(--okd)',warn:'var(--warnd)',bad:'var(--badd)'}[st[0]];
+  countUp($('score'),sc);requestAnimationFrame(()=>requestAnimationFrame(()=>$('ring').style.strokeDashoffset=276.5*(1-sc/100)));$('ring').style.stroke={ok:'var(--okd)',warn:'var(--warnd)',bad:'var(--badd)'}[st[0]];
   $('readyT').textContent=st[1];$('readyD').textContent=st[2];
   const W7=W.slice(-7),sp=(k,band)=>{const v=W7.map(x=>x[k]);const n=v.filter(x=>x!=null);if(n.length<2)return'';let lo=Math.min(...n),hi=Math.max(...n);if(band){lo=Math.min(lo,band.m-band.sd);hi=Math.max(hi,band.m+band.sd)}const Y=x=>36-(x-lo)/(hi-lo||1)*32;
    return'<svg viewBox="0 0 140 38" preserveAspectRatio="none" aria-hidden="true">'+(band?'<rect x="0" width="140" y="'+Y(band.m+band.sd)+'" height="'+(Y(band.m-band.sd)-Y(band.m+band.sd))+'" fill="var(--fill)"/>':'')+'<polyline fill="none" stroke="var(--accd)" stroke-width="2.5" points="'+v.map((x,i)=>x==null?'':(i*140/6).toFixed(1)+','+Y(x).toFixed(1)).filter(Boolean).join(' ')+'"/></svg>'};
@@ -88,6 +88,9 @@ function render(){
 }
 // short label of a planned session for the week strip: VMA, 4×4, Test, 3×2k, 12k, 40'
 const shortEv=e=>{const n=e.name||'',k=n.match(/(\d+) × (\d+) km/),l=n.match(/(\d+) km/);return /VMA/.test(n)?'VMA':/4×4/.test(n)?'4×4':/TEST/i.test(n)?'Test':k?k[1]+'×'+k[2]+'k':/longue/i.test(n)&&l?l[1]+'k':e.min?e.min+"'":'•'};
+// score counts up once per page load (render runs again when fresh data arrives)
+let counted=false;function countUp(el,v){if(counted||matchMedia('(prefers-reduced-motion: reduce)').matches){el.textContent=v;return}counted=true;const t0=performance.now();
+ const f=t=>{const p=Math.min(1,(t-t0)/900);el.textContent=Math.round(v*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
 function renderToday(){
  const evs=allEvs().filter(e=>e.d.slice(0,10)===todayISO&&e.cat!=='NOTE'),done=allActs().filter(a=>a.d.slice(0,10)===todayISO);
  const body=$('planBody');body.innerHTML='';
@@ -424,9 +427,9 @@ const refresh=async()=>{if(document.visibilityState==='visible'&&cfg&&D&&Date.no
 document.addEventListener('visibilitychange',refresh);addEventListener('pageshow',refresh);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 // pull to refresh: drag down from the top and release. A reload fetches fresh app files (network-first SW) and fresh data
-{const ind=$('ptr'),T=120;let y0=null,dy=0;
- addEventListener('touchstart',e=>{y0=scrollY<=0&&!document.querySelector('dialog[open]')?e.touches[0].clientY:null;dy=0},{passive:true});
- addEventListener('touchmove',e=>{if(y0==null)return;dy=e.touches[0].clientY-y0;if(dy<=0){ind.style.transform='';return}
-  ind.style.transform='translate(-50%,'+Math.min(dy/2,70)+'px)';ind.classList.toggle('go',dy>T);ind.textContent=dy>T?'Relâche pour actualiser':'Tire pour actualiser'},{passive:true});
- addEventListener('touchend',()=>{if(y0==null)return;y0=null;if(dy>T){ind.textContent='Actualisation…';location.reload()}else{ind.style.transform='';ind.classList.remove('go')}},{passive:true})}
+{const ind=$('ptr'),arc=$('ptrArc'),T=120;let y0=null,dy=0;
+ addEventListener('touchstart',e=>{y0=scrollY<=0&&!document.querySelector('dialog[open]')?e.touches[0].clientY:null;dy=0;ind.classList.remove('back')},{passive:true});
+ addEventListener('touchmove',e=>{if(y0==null)return;dy=e.touches[0].clientY-y0;const p=Math.max(0,Math.min(1,dy/T));
+  ind.style.transform='translate(-50%,'+Math.min(Math.max(dy,0)*.55,86)+'px) rotate('+p*200+'deg)';arc.style.strokeDashoffset=75.4*(1-p);ind.classList.toggle('go',dy>T)},{passive:true});
+ addEventListener('touchend',()=>{if(y0==null)return;y0=null;if(dy>T){ind.classList.add('spin');ind.style.transform='translate(-50%,70px)';setTimeout(()=>location.reload(),250)}else{ind.classList.add('back');ind.style.transform='';ind.classList.remove('go')}},{passive:true})}
 }

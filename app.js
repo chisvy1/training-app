@@ -295,9 +295,6 @@ $('range').querySelectorAll('button').forEach(b=>b.onclick=()=>setRange(+b.datas
 const LBL={hrv:'HRV (ms)',rhr:'FC repos (bpm)',sleepH:'Sommeil (h)',sleepScore:'Score sommeil',sleepQuality:'Qualité sommeil',avgSleepingHR:'FC nuit (bpm)',ctl:'Forme (CTL)',atl:'Fatigue (ATL)',rampRate:'Progression charge',vo2max:'VO2 max',spO2:'SpO2 (%)',respiration:'Respiration (/min)',steps:'Pas',stress:'Stress',readiness:'Readiness',weight:'Poids (kg)',soreness:'Courbatures',fatigue:'Fatigue ressentie',mood:'Humeur',motivation:'Motivation',injury:'Blessure',hrvSDNN:'HRV SDNN',baevskySI:'Indice de stress'};
 function drawCharts(){
  const W=H?H.w:D.wellness,AC=H?H.a:allActs();
- const ks=Object.keys(LBL).filter(k=>W.some(x=>x[k]!=null)),sel=$('expSel'),cur=sel.value||'hrv';
- sel.innerHTML=ks.map(k=>'<option value="'+k+'"'+(k===cur?' selected':'')+'>'+LBL[k]+'</option>').join('');sel.onchange=()=>drawCharts();
- const ek=sel.value,EW=W.filter(x=>x[ek]!=null);if(EW.length)chart('expChart',EW,[{k:ek,c:'var(--accd)',label:LBL[ek]}],{});
  if(S.lh)$('hrvBig').innerHTML=S.lh.hrv+' <small>ms · normale '+Math.round(S.h.m-S.h.sd)+'–'+Math.round(S.h.m+S.h.sd)+'</small>';
  if(S.ls)$('sleepBig').innerHTML=String(S.ls.sleepH).replace('.',',')+' h <small>· moyenne '+S.s.m.toFixed(1).replace('.',',')+' h</small>';
  if(S.lr)$('rhrBig').innerHTML=S.lr.rhr+' bpm <small>· moyenne '+Math.round(S.r.m)+'</small>';

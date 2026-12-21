@@ -117,11 +117,18 @@ function renderToday(){
  const evs=allEvs().filter(e=>e.d.slice(0,10)===todayISO&&e.cat!=='NOTE'),done=allActs().filter(a=>a.d.slice(0,10)===todayISO);
  const body=$('planBody');body.innerHTML='';
  const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
- if(evs.length)evs.forEach(e=>{body.append(el('h2','',e.name||e.type));if(e.min)body.append(el('div','muted','≈ '+e.min+' min'));
+ if(evs.length)evs.forEach(e=>{body.append(el('h2','',e.name||e.type));let skipEls=[];
+  if(isPlan(e)&&!done.length&&cfg){const sk=el('button','skipb','Je ne peux pas aujourd\'hui');sk.type='button';const box=el('div','skipbox');box.hidden=true;
+   const t=isHard(e.name)?moveTarget(e,allEvs()):null;
+   box.append(el('p','',isHard(e.name)?(t?'La séance passe '+fr(t.d,{weekday:'long',day:'numeric'})+', à la place de « '+t.name+' ». Rien ne se colle à une autre séance dure.':'Pas de place cette semaine sans coller deux séances dures : on la saute, le plan reprend normalement.'):'La séance est simplement retirée.'));
+   const btn=(x,m)=>{const b=el('button',m==='easy'?'main':'',x);b.type='button';b.onclick=()=>{box.querySelectorAll('button').forEach(z=>z.disabled=true);skipToday(e,m)};return b};
+   const row=el('div','skiprow');if(isHard(e.name))row.append(btn('Footing facile à la place','easy'));row.append(btn('Repos aujourd\'hui','rest'));
+   const no=el('button','','Garder la séance');no.type='button';no.onclick=()=>{box.hidden=true;sk.hidden=false};row.append(no);
+   box.append(row,el('p','msg',''));box.lastChild.id='skipMsg';sk.onclick=()=>{box.hidden=false;sk.hidden=true};skipEls=[sk,box]}if(e.min)body.append(el('div','muted','≈ '+e.min+' min'));
   const ch=el('div','chips'),m=(e.desc||'').match(/(\d+ × \d+ (?:m|km|min)) à (\d:\d\d\/km)/),r=(e.desc||'').match(/récup ([^\n,]+?)(?: en trottinant| en marchant)?(?:\n|$)/),hb=(e.desc||'').match(/(\d{3}-\d{3}) bpm/),z=zones();
   const hr=hb?hb[1]+' bpm':z?(/VMA|Activation/.test(e.name)?'FC '+(z.sv2+5)+'+':/Seuil/.test(e.name)?'FC '+(z.sv2-5)+'-'+(z.sv2+2):/Footing|Sortie|SL/.test(e.name)?'FC < '+z.sv1:''):'';if(hr)ch.append(el('span','c-h',hr));
   if(ch.childNodes.length)body.append(ch);
-  body.append(guide(e.desc||''))});
+  body.append(guide(e.desc||''),...skipEls)});
  else{const nx=allEvs().filter(e=>e.cat!=='NOTE'&&e.d.slice(0,10)>todayISO).sort((a,b)=>a.d<b.d?-1:1)[0];
   body.append(el('h2','',done.length?'Séance faite':'Repos'),el('div','muted',nx?(nx.d.slice(0,10)===addDays(todayISO,1)?'Demain':fr(nx.d,{weekday:'long',day:'numeric',month:'short'}))+' : '+nx.name:'Rien de prévu au plan.'))}
  if(done.length){done.forEach(a=>{const b=el('button','done tapd','✓ Fait : '+actLine(a)+' ›');b.type='button';b.onclick=()=>openAct(a);body.append(b)});evs.forEach(e=>{const c=vsPlan(e,done);if(c)body.append(el('p','vs',c))})}
@@ -133,7 +140,7 @@ function renderToday(){
  const m=monday(todayISO),acts=allActs(),pl=allEvs().filter(e=>e.cat!=='NOTE');let w='';
  ['L','M','M','J','V','S','D'].forEach((l,i)=>{const iso=addDays(m,i),da=acts.filter(a=>a.d.slice(0,10)===iso),ev=pl.find(e=>e.d.slice(0,10)===iso),hasPlan=!!ev;
   const k=da.some(a=>kind(a)==='iv')?'iv':da.some(a=>kind(a)==='trail')?'trail':da.some(a=>kind(a)==='run')?'run':hasPlan?'plan':'';
-  const hard=ev&&!/^Footing/.test(ev.name)&&/VMA|4×4|TEST|Pyramide|× \d+ m\b|× \d+ km/i.test(ev.name),txt=k==='run'||k==='iv'||k==='trail'?'✓':k==='plan'?shortEv(ev):String(+iso.slice(8));
+  const hard=ev&&isHard(ev.name),txt=k==='run'||k==='iv'||k==='trail'?'✓':k==='plan'?shortEv(ev):String(+iso.slice(8));
   w+='<div>'+l+'<b class="'+k+(k==='plan'&&hard?' hard':'')+(iso===todayISO?' today':'')+'">'+esc(txt)+'</b></div>'});
  $('week').innerHTML=w;
  const wa=acts.filter(a=>RUNT(a.type)&&monday(a.d)===m),wp=pl.filter(e=>monday(e.d)===m).length,km=wa.reduce((s,a)=>s+a.km,0);
@@ -186,6 +193,19 @@ const zonesText=()=>{const z=zones();return z?'VMA estimée '+z.vma.toFixed(1)+'
 
 // ---------- plan helpers ----------
 const isPlan=e=>(e.ext||'').startsWith('plan-');
+const isHard=n=>!/^Footing/.test(n||'')&&/VMA|4×4|TEST|Pyramide|× \d+ m\b|× \d+ km/i.test(n||'');
+// where a skipped hard session goes: a later day this week (Mon-Sat, never Thu/Sun) holding an easy plan session (never the long run),
+// with no hard session the day before or after; 2+ days later preferred so the body recovers. null = skip it this week
+function moveTarget(e,evs){const d0=e.d.slice(0,10),sat=addDays(d0,6-((new Date(d0+'T12:00').getDay()+6)%7)),
+ pl=evs.filter(x=>isPlan(x)&&x.id!==e.id),hardOn=d=>pl.some(x=>x.d.slice(0,10)===d&&isHard(x.name));
+ const ok=pl.filter(x=>{const d=x.d.slice(0,10),wd=new Date(d+'T12:00').getDay();return d>d0&&d<=sat&&wd!==4&&wd!==0&&!isHard(x.name)&&!/longue/i.test(x.name)&&!hardOn(addDays(d,-1))&&!hardOn(addDays(d,1))}).sort((a,b)=>a.d<b.d?-1:1);
+ return ok.find(x=>x.d.slice(0,10)>=addDays(d0,2))||ok[0]||null}
+async function skipToday(e,mode){const a='/athlete/'+encodeURIComponent(cfg.id)+'/events/',t=isHard(e.name)?moveTarget(e,allEvs()):null,msg=$('skipMsg');msg.textContent='Mise à jour…';
+ try{if(t)await req(a+encodeURIComponent(t.id),cfg,{method:'PUT',body:JSON.stringify({name:e.name,description:e.desc||'',moving_time:(e.min||0)*60})});
+  if(mode==='easy')await req(a+encodeURIComponent(e.id),cfg,{method:'PUT',body:JSON.stringify({name:'Footing facile 1 h · 5:30-5:50',description:'60 min en footing Z2 (5:30-5:50/km, FC sous 158)\nÀ la place de : '+e.name+'. Coupe à 40 min si ça tire.',moving_time:3600})});
+  else await req(a+encodeURIComponent(e.id),cfg,{method:'DELETE'}).catch(x=>{if(x.status!==404)throw x});
+  D=await load(cfg);put(KC,D);render()}catch(x){msg.textContent=x.message}}
+
 function planProgress(){const p=allEvs().filter(isPlan).map(e=>e.d.slice(0,10)).sort();if(!p.length)return null;
  const w0=monday(p[0]),wk=d=>Math.round((new Date(monday(d)+'T12:00')-new Date(w0+'T12:00'))/6048e5)+1;return{wk:wk(todayISO),tot:wk(p[p.length-1]),start:p[0],last:p[p.length-1]}}
 const abbr=n=>(n||'').replace(/^TEST.*/i,'Test').replace(/^Sortie longue.*/,'SL').replace(/^(VMA|Rappel).*/,'VMA').replace(/^Seuil.*/,'Seuil').replace(/^Tempo.*/,'Tempo').replace(/^4×4.*/,'4×4').replace(/^Footing \+.*/,'LD').replace(/^Footing.*/,'Foot').replace(/^Allure.*/,'Spé').replace(/^Activation.*/,'Activ.');

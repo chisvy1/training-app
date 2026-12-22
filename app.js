@@ -117,22 +117,16 @@ function renderToday(){
  const evs=allEvs().filter(e=>e.d.slice(0,10)===todayISO&&e.cat!=='NOTE'),done=allActs().filter(a=>a.d.slice(0,10)===todayISO);
  const body=$('planBody');body.innerHTML='';
  const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
- if(evs.length)evs.forEach(e=>{body.append(el('h2','',e.name||e.type));let skipEls=[];
-  if(isPlan(e)&&!done.length&&cfg){const sk=el('button','skipb','Je ne peux pas aujourd\'hui');sk.type='button';const box=el('div','skipbox');box.hidden=true;
-   const ok=isHard(e.name)?moveTargets(e,allEvs()):[];let t=bestTarget(e,ok);const info=el('p','');
-   const say=()=>{info.textContent=isHard(e.name)?(t?'La séance passe '+fr(t.d,{weekday:'long',day:'numeric'})+', à la place de « '+t.name+' ».':'Pas de place cette semaine sans coller deux séances dures : on la saute, le plan reprend normalement.'):'La séance est simplement retirée.'};say();box.append(info);
-   if(ok.length>1){const ch=el('div','skipdays');ok.forEach(x=>{const b=el('button','',fr(x.d,{weekday:'short',day:'numeric'}));b.type='button';b.setAttribute('aria-pressed',x===t);
-    b.onclick=()=>{t=x;ch.querySelectorAll('button').forEach(z=>z.setAttribute('aria-pressed',z===b));say()};ch.append(b)});box.append(el('div','src','Ou choisis le jour :'),ch)}
-   const btn=(x,m)=>{const b=el('button',m==='easy'?'main':'',x);b.type='button';b.onclick=()=>{box.querySelectorAll('button').forEach(z=>z.disabled=true);skipToday(e,m,t)};return b};
-   const row=el('div','skiprow');if(isHard(e.name))row.append(btn('Footing facile à la place','easy'));row.append(btn('Repos aujourd\'hui','rest'));
-   const no=el('button','','Garder la séance');no.type='button';no.onclick=()=>{box.hidden=true;sk.hidden=false};row.append(no);
-   box.append(row,el('p','msg',''));box.lastChild.id='skipMsg';sk.onclick=()=>{box.hidden=false;sk.hidden=true};skipEls=[sk,box]}if(e.min)body.append(el('div','muted','≈ '+e.min+' min'));
+ let chgE=null;
+ if(evs.length)evs.forEach(e=>{body.append(el('h2','',e.name||e.type));
+  if(isPlan(e)&&!done.length&&cfg)chgE=e;if(e.min)body.append(el('div','muted','≈ '+e.min+' min'));
   const ch=el('div','chips'),m=(e.desc||'').match(/(\d+ × \d+ (?:m|km|min)) à (\d:\d\d\/km)/),r=(e.desc||'').match(/récup ([^\n,]+?)(?: en trottinant| en marchant)?(?:\n|$)/),hb=(e.desc||'').match(/(\d{3}-\d{3}) bpm/),z=zones();
   const hr=hb?hb[1]+' bpm':z?(/VMA|Activation/.test(e.name)?'FC '+(z.sv2+5)+'+':/Seuil/.test(e.name)?'FC '+(z.sv2-5)+'-'+(z.sv2+2):/Footing|Sortie|SL/.test(e.name)?'FC < '+z.sv1:''):'';if(hr)ch.append(el('span','c-h',hr));
   if(ch.childNodes.length)body.append(ch);
-  body.append(guide(e.desc||''),...skipEls)});
+  body.append(guide(e.desc||''))});
  else{const nx=allEvs().filter(e=>e.cat!=='NOTE'&&e.d.slice(0,10)>todayISO).sort((a,b)=>a.d<b.d?-1:1)[0];
   body.append(el('h2','',done.length?'Séance faite':'Repos'),el('div','muted',nx?(nx.d.slice(0,10)===addDays(todayISO,1)?'Demain':fr(nx.d,{weekday:'long',day:'numeric',month:'short'}))+' : '+nx.name:'Rien de prévu au plan.'))}
+ $('chgBtn').hidden=!chgE;$('chgBtn').onclick=()=>openChg(chgE);
  if(done.length){done.forEach(a=>{const b=el('button','done tapd','✓ Fait : '+actLine(a)+' ›');b.type='button';b.onclick=()=>openAct(a);body.append(b)});evs.forEach(e=>{const c=vsPlan(e,done);if(c)body.append(el('p','vs',c))})}
  const pp=planProgress(),pg=$('prog');pg.hidden=true;$('wk').hidden=!pp||todayISO<pp.start||todayISO>pp.last;if(pp)$('wk').textContent='Semaine '+pp.wk+'/'+pp.tot;
  if(pp&&!pg.hidden){const pre=todayISO<pp.start,dt=Math.ceil((new Date(GOALS.d10+'T12:00')-new Date(todayISO+'T12:00'))/864e5);
@@ -203,11 +197,19 @@ function moveTargets(e,evs){const d0=e.d.slice(0,10),sat=addDays(d0,6-((new Date
  const ok=pl.filter(x=>{const d=x.d.slice(0,10),wd=new Date(d+'T12:00').getDay();return d>d0&&d<=sat&&wd!==4&&wd!==0&&!isHard(x.name)&&!/longue/i.test(x.name)&&!hardOn(addDays(d,-1))&&!hardOn(addDays(d,1))}).sort((a,b)=>a.d<b.d?-1:1);
  return ok}
 const bestTarget=(e,ok)=>ok.find(x=>x.d.slice(0,10)>=addDays(e.d.slice(0,10),2))||ok[0]||null;
+// "Changer" sheet: 1) what you do today, 2) where the hard session goes (or skip)
+function openChg(e){const hard=isHard(e.name),ok=hard?moveTargets(e,allEvs()):[];let mode='easy',t=hard?bestTarget(e,ok):null;
+ $('chgSub').textContent=e.name;$('skipMsg').textContent='';$('chgQ2').hidden=!hard;$('chgQ2t').textContent='2 · '+(e.name.split(' · ')[0])+' passe';
+ const note=()=>{$('chgNote').textContent=!hard?(mode==='easy'?'Ta séance devient un footing facile d\'1 h.':'La séance est retirée.'):t?(fr(t.d,{weekday:'long'}).replace(/^./,c=>c.toUpperCase())+' remplace « '+t.name+' ».'+(t.d.slice(0,10)>=addDays(e.d.slice(0,10),2)?' 2 jours de récup avant.':'')):'La séance saute cette semaine, le plan reprend normalement.'};
+ const md=$('chgMode').querySelectorAll('button');md.forEach(b=>{b.setAttribute('aria-pressed',b.dataset.m===mode);b.onclick=()=>{mode=b.dataset.m;md.forEach(z=>z.setAttribute('aria-pressed',z===b));note()}});
+ const dz=$('chgDays');dz.innerHTML='';[...ok,null].forEach(x=>{const b=document.createElement('button');b.type='button';b.textContent=x?fr(x.d,{weekday:'short',day:'numeric'})+(x===bestTarget(e,ok)&&ok.length>1?' · conseillé':''):'Sauter';
+  b.setAttribute('aria-pressed',x===t);b.onclick=()=>{t=x;dz.querySelectorAll('button').forEach(z=>z.setAttribute('aria-pressed',z===b));note()};dz.append(b)});
+ note();$('chgGo').disabled=false;$('chgGo').onclick=()=>{$('chgGo').disabled=true;skipToday(e,mode,t)};$('chgNo').onclick=()=>$('chgSheet').close();$('chgSheet').showModal()}
 async function skipToday(e,mode,t){const a='/athlete/'+encodeURIComponent(cfg.id)+'/events/',msg=$('skipMsg');msg.textContent='Mise à jour…';
  try{if(t)await req(a+encodeURIComponent(t.id),cfg,{method:'PUT',body:JSON.stringify({name:e.name,description:e.desc||'',moving_time:(e.min||0)*60})});
   if(mode==='easy')await req(a+encodeURIComponent(e.id),cfg,{method:'PUT',body:JSON.stringify({name:'Footing facile 1 h · 5:30-5:50',description:'60 min en footing Z2 (5:30-5:50/km, FC sous 158)\nÀ la place de : '+e.name+'. Coupe à 40 min si ça tire.',moving_time:3600})});
   else await req(a+encodeURIComponent(e.id),cfg,{method:'DELETE'}).catch(x=>{if(x.status!==404)throw x});
-  D=await load(cfg);put(KC,D);render()}catch(x){msg.textContent=x.message}}
+  D=await load(cfg);put(KC,D);render();$('chgSheet').close()}catch(x){msg.textContent=x.message}finally{$('chgGo').disabled=false}}
 
 function planProgress(){const p=allEvs().filter(isPlan).map(e=>e.d.slice(0,10)).sort();if(!p.length)return null;
  const w0=monday(p[0]),wk=d=>Math.round((new Date(monday(d)+'T12:00')-new Date(w0+'T12:00'))/6048e5)+1;return{wk:wk(todayISO),tot:wk(p[p.length-1]),start:p[0],last:p[p.length-1]}}

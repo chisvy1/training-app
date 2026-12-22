@@ -198,6 +198,8 @@ function moveTargets(e,evs){const d0=e.d.slice(0,10),sat=addDays(d0,6-((new Date
  return ok}
 const bestTarget=(e,ok)=>ok.find(x=>x.d.slice(0,10)>=addDays(e.d.slice(0,10),2))||ok[0]||null;
 // "Changer" sheet: 1) what you do today, 2) where the hard session goes (or skip)
+// tap outside a sheet (on the dimmed backdrop) closes it
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)d.close()}));
 function openChg(e){const hard=isHard(e.name),ok=hard?moveTargets(e,allEvs()):[];let mode='easy',t=hard?bestTarget(e,ok):null;
  $('chgSub').textContent=e.name;$('skipMsg').textContent='';$('chgQ2').hidden=!hard;$('chgQ2t').textContent='2 · '+(e.name.split(' · ')[0])+' passe';
  const note=()=>{$('chgNote').textContent=!hard?(mode==='easy'?'Ta séance devient un footing facile d\'1 h.':'La séance est retirée.'):t?(fr(t.d,{weekday:'long'}).replace(/^./,c=>c.toUpperCase())+' remplace « '+t.name+' ».'+(t.d.slice(0,10)>=addDays(e.d.slice(0,10),2)?' 2 jours de récup avant.':'')):'La séance saute cette semaine, le plan reprend normalement.'};

@@ -112,7 +112,7 @@ function guide(desc){const {S,notes}=steps(desc),wrap=document.createElement('di
   if(lab){const b=document.createElement('b');b.textContent=lab;li.append(b)}
   const t=document.createElement('span');t.textContent=s.pace?s.l.replace(/ en trottinant/,'').replace(/ (?:à|vers|jusqu'à ~?) ?\d:\d\d(?:-\d:\d\d)?\/km/,'').replace(/ \(Z2, [^)]*\)/,''):s.l;li.append(t);
   if(s.pace){const p=document.createElement('em');p.textContent=s.pace+'/km';li.append(p)}ol.append(li)});
- wrap.append(fr,ol);notes.forEach(n=>{const p=document.createElement('p');p.className='gnote';p.textContent=n;wrap.append(p)});return wrap}
+ const det=document.createElement('details');det.className='gdet2';const sm=document.createElement('summary');sm.textContent='Voir les étapes';det.append(sm,ol);notes.forEach(n=>{const p=document.createElement('p');p.className='gnote';p.textContent=n;det.append(p)});wrap.append(fr,det);return wrap}
 function renderToday(){
  const evs=allEvs().filter(e=>e.d.slice(0,10)===todayISO&&e.cat!=='NOTE'),done=allActs().filter(a=>a.d.slice(0,10)===todayISO);
  const body=$('planBody');body.innerHTML='';

@@ -60,6 +60,12 @@ document.querySelectorAll('nav.tabs button').forEach(x=>x.onclick=()=>show(x.dat
 // ---------- header + today ----------
 let st=['ok','',''],S={};
 function stats(W,k){const v=W.map(x=>x[k]).filter(x=>x!=null);if(!v.length)return{m:0,sd:1};const m=v.reduce((a,b)=>a+b,0)/v.length;return{m,sd:Math.sqrt(v.reduce((a,b)=>a+(b-m)**2,0)/v.length)||1}}
+// "feu" sheet: each signal placed against its normal band (mean ± 1 sd), the band drawn on mean ± 3 sd
+function openFeu(st){const f=$('feu2');f.className='feu '+st[0];f.lastChild.textContent=st[1];
+ const row=(l,v,u,b,good,hint,dec)=>{if(v==null)return'';const q=x=>String(dec?Math.round(x*10)/10:Math.round(x)).replace('.',',');const lo=b.m-3*b.sd,X=x=>Math.max(0,Math.min(100,(x-lo)/(6*b.sd)*100)),d=v-b.m,ok=good>0?d>=-b.sd*.5:d<=b.sd*.5;
+  return'<div class="fm"><div class="row"><b>'+l+' '+String(v).replace('.',',')+u+'</b><span style="color:var('+(ok?'--okd':'--warnd')+')">'+(d>=0?'+':'−')+q(Math.abs(d))+(ok?' ✓':' !')+'</span></div><div class="fbar"><u style="left:'+X(b.m-b.sd)+'%;width:'+(X(b.m+b.sd)-X(b.m-b.sd))+'%"></u><i style="left:'+X(v)+'%"></i></div><small>Ta normale : '+q(b.m-b.sd)+'-'+q(b.m+b.sd)+u+'. '+hint+'</small></div>'};
+ $('feuM').innerHTML=row('HRV',S.lh&&S.lh.hrv,' ms',S.h,1,'Plus haut = mieux récupéré.')+row('FC repos',S.lr&&S.lr.rhr,'',S.r,-1,'Plus bas = mieux.')+row('Sommeil',S.ls&&S.ls.sleepH,' h',S.s,1,'',1);
+ $('feuNo').onclick=()=>$('feuSheet').close();$('feuSheet').showModal()}
 function render(){
  const W=D.wellness;const last=k=>{for(let i=W.length-1;i>=0;i--)if(W[i][k]!=null)return W[i];return null};
  S={h:stats(W,'hrv'),r:stats(W,'rhr'),s:stats(W,'sleepH'),lh:last('hrv'),lr:last('rhr'),ls:last('sleepH'),ll:last('ctl')};
@@ -68,19 +74,9 @@ function render(){
   // readiness 0-100: HRV and resting HR vs own normal, plus sleep; our formula, not Garmin's
   const cl=x=>Math.max(-2,Math.min(2,x)),zh=cl((S.lh.hrv-S.h.m)/S.h.sd),zr=cl((S.lr.rhr-S.r.m)/S.r.sd),zs=S.ls?cl((S.ls.sleepH-S.s.m)/S.s.sd):0;
   const sc=Math.max(0,Math.min(100,Math.round(60+12*zh-8*zr+5*Math.min(zs,1))));S.score=sc;
-  st=sc>=75?['ok','Prêt à charger']:sc>=55?['warn','Séance normale, sans forcer']:['bad','Récupère aujourd\'hui'];
-  st[2]=(zh>=0?'HRV au-dessus':'HRV sous')+' de ta normale, '+(S.ls?String(S.ls.sleepH).replace('.',',')+' h de sommeil':'sommeil inconnu')+', FC repos '+(zr<=0?'basse':'haute')+'.';
-  countUp($('score'),sc);requestAnimationFrame(()=>requestAnimationFrame(()=>$('ring').style.strokeDashoffset=276.5*(1-sc/100)));$('ring').style.stroke={ok:'var(--okd)',warn:'var(--warnd)',bad:'var(--badd)'}[st[0]];
-  $('readyT').textContent=st[1];$('readyD').textContent=st[2];
-  const W7=W.slice(-7),sp=(k,band)=>{const v=W7.map(x=>x[k]);const n=v.filter(x=>x!=null);if(n.length<2)return'';let lo=Math.min(...n),hi=Math.max(...n);if(band){lo=Math.min(lo,band.m-band.sd);hi=Math.max(hi,band.m+band.sd)}const Y=x=>36-(x-lo)/(hi-lo||1)*32;
-   return'<svg viewBox="0 0 140 38" preserveAspectRatio="none" aria-hidden="true">'+(band?'<rect x="0" width="140" y="'+Y(band.m+band.sd)+'" height="'+(Y(band.m-band.sd)-Y(band.m+band.sd))+'" fill="var(--fill)"/>':'')+'<polyline fill="none" stroke="var(--accd)" stroke-width="2.5" points="'+v.map((x,i)=>x==null?'':(i*140/6).toFixed(1)+','+Y(x).toFixed(1)).filter(Boolean).join(' ')+'"/></svg>'};
-  const bars=W7.map(x=>x.sleepH),bmax=Math.max(...bars.filter(x=>x!=null),1),sb='<svg viewBox="0 0 140 38" aria-hidden="true">'+bars.map((x,i)=>x==null?'':'<rect x="'+(i*20+2)+'" y="'+(38-x/bmax*38)+'" width="15" height="'+(x/bmax*38)+'" rx="3" fill="'+(x<6?'var(--iv)':'var(--run)')+'"/>').join('')+'</svg>';
-  const tsb=S.ll?Math.round(S.ll.ctl-S.ll.atl):null,dh=Math.round(S.lh.hrv-S.h.m),dr=Math.round(S.lr.rhr-S.r.m);
-  const t=(go,l,v,dl,c)=>'<button type="button" class="mt" data-go="'+go+'"><span>'+l+'</span><b>'+esc(v)+'</b><i class="'+(c||'')+'">'+esc(dl)+'</i></button>';
-  $('tiles').innerHTML=t('f-hrv','HRV',S.lh.hrv,(dh>=0?'+':'')+dh,dh<0?'n':'')+
-   t('f-sleep','Sommeil',S.ls?String(S.ls.sleepH).replace('.',',')+' h':'—',S.ls&&S.ls.sleepScore?'score '+S.ls.sleepScore:'moy. '+S.s.m.toFixed(1).replace('.',','),S.ls&&S.ls.sleepH<6?'n':'')+
-   t('f-rhr','FC repos',S.lr.rhr,(dr>0?'+':'')+dr,dr>0?'n':'')+
-   t('f-load','Forme',tsb==null?'—':(tsb>0?'+':'')+tsb,tsb!=null&&tsb<-10?'fatigue':'ok',tsb!=null&&tsb<-10?'z':'');
+  st=sc>=70?['ok','Feu vert','Bien récupéré']:sc>=50?['warn','Orange','Récup moyenne']:['bad','Rouge','Mal récupéré'];
+  st[2]+=' : HRV '+(zh>=0?'au-dessus':'sous')+' de ta normale, '+(S.ls?String(S.ls.sleepH).replace('.',',')+' h de sommeil':'sommeil inconnu')+', FC repos '+(zr<=0?'basse':'haute')+'.';
+  $('feu').className='feu '+st[0];$('readyT').textContent=st[1];$('readyD').textContent=st[2];$('feu').onclick=()=>openFeu(st);
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{show('form');const c=$(b.dataset.go);if(c){const g=Object.keys(FSUB).find(k=>FSUB[k].includes(c.id));if(g)formSub(g);setTimeout(()=>c.scrollIntoView({block:'start'}),50)}});
  }
  $('pulled').textContent='Mis à jour '+new Date(D.pulled).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+' · Garmin via intervals.icu';
@@ -93,16 +89,16 @@ let counted=false;function countUp(el,v){if(counted||matchMedia('(prefers-reduce
  const f=t=>{const p=Math.min(1,(t-t0)/900);el.textContent=Math.round(v*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
 // guided view of a plain-text planned session: a strip shaped like the workout (width = time, height = intensity) + the steps
 const secOf=p=>{const [a,b]=p.split(':');return +a*60+ +b},inten=p=>Math.max(.08,Math.min(1,(360-p)/(360-200)));
-function steps(desc){const S=[],notes=[];
+function steps(desc){const S=[],notes=[];let km=0;
  desc.split('\n').map(l=>l.trim()).filter(Boolean).forEach(l=>{if(/^\(allures/.test(l))return;
   const rec=l.match(/récup (\d+)(?::(\d\d))? (min|s)/),rs=rec?(rec[3]==='s'?+rec[1]:+rec[1]*60+(+rec[2]||0)):/retour en marchant/.test(l)?45:0;
   let m=l.match(/^(?:(\d+) × )?(\d+(?:,\d+)?) (m|km|min|s)\b.*?(\d:\d\d)(?:-\d:\d\d)?\/km/),c=l.match(/^(\d+) côtes de (\d+) s/),w=l.match(/^(\d+) min/);
   if(m){const n=+(m[1]||1),a=+m[2].replace(',','.'),p=secOf(m[4]),t=m[3]==='m'?a/1000*p:m[3]==='km'?a*p:m[3]==='min'?a*60:a,i=inten(p);
-   S.push({l,pace:m[4],seg:Array.from({length:n},(_,k)=>[[t,i]].concat(rs&&(k<n-1||n===1)?[[rs,.1]]:[])).flat(),i});
-   const st=l.match(/^\d+ min/);if(st&&m[3]!=='min')S[S.length-1].seg.unshift([+st[0].split(' ')[0]*60,.15])}
-  else if(c){const n=+c[1];S.push({l,seg:Array.from({length:n},()=>[[+c[2],.9],[60,.1]]).flat(),i:.9})}
-  else if(w)S.push({l,seg:[[+w[1]*60,.15]],i:.15,wu:1});else notes.push(l)});
- return{S,notes}}
+   km+=n*t/p+(rs?(n===1?1:n-1)*rs/400:0);S.push({l,pace:m[4],seg:Array.from({length:n},(_,k)=>[[t,i]].concat(rs&&(k<n-1||n===1)?[[rs,.1]]:[])).flat(),i});
+   const st=l.match(/^\d+ min/);if(st&&m[3]!=='min'){S[S.length-1].seg.unshift([+st[0].split(' ')[0]*60,.15]);km+=st[0].split(' ')[0]*60/340}}
+  else if(c){const n=+c[1];km+=n*.1;S.push({l,seg:Array.from({length:n},()=>[[+c[2],.9],[60,.1]]).flat(),i:.9})}
+  else if(w){km+=w[1]*60/340;S.push({l,seg:[[+w[1]*60,.15]],i:.15,wu:1})}else notes.push(l)});
+ return{S,notes,km}}
 // what to eat around the session, by type. General sports-nutrition habits, not medical advice
 function fuel(n){n=n||'';const long=/longue/i.test(n),km=+((n.match(/(\d+) km/)||[])[1]||0);
  return isHard(n)?[['Avant','Compote ou banane 30-60 min avant, gel 5-10 min avant si tu en as l\'habitude, quelques gorgées d\'eau. Pas de pâtes, fromage blanc ou chocolat juste avant : trop lourd en fractionné.'],['Après','Dans l\'heure : glucides + protéines (pâtes, fromage blanc, céréales). Un carré de chocolat noir, ça passe.']]
@@ -117,10 +113,10 @@ function guide(desc,name){const {S,notes}=steps(desc),wrap=document.createElemen
   if(lab){const b=document.createElement('b');b.textContent=lab;li.append(b)}
   const t=document.createElement('span');t.textContent=s.pace?s.l.replace(/ en trottinant/,'').replace(/ (?:à|vers|jusqu'à ~?) ?\d:\d\d(?:-\d:\d\d)?\/km/,'').replace(/ \(Z2, [^)]*\)/,''):s.l;li.append(t);
   if(s.pace){const p=document.createElement('em');p.textContent=s.pace+'/km';li.append(p)}ol.append(li)});
- const det=document.createElement('details');det.className='gdet2';const sm=document.createElement('summary');sm.textContent='Voir les étapes';det.append(sm,ol);notes.forEach(n=>{const p=document.createElement('p');p.className='gnote';p.textContent=n;det.append(p)});
- const nu=document.createElement('details');nu.className='gdet2';const ns=document.createElement('summary');ns.textContent='Manger avant / après';nu.append(ns);
- fuel(name).forEach(([k,v])=>{const p=document.createElement('p');p.className='gnote';const b=document.createElement('b');b.textContent=k+' : ';p.append(b,v);nu.append(p)});
- const row=document.createElement('div');row.className='glinks';row.append(det,nu);wrap.append(fr,row);return wrap}
+ const det=document.createElement('details');det.className='gdet2';const sm=document.createElement('summary');sm.textContent='Voir la séance';det.append(sm,fr,ol);notes.forEach(n=>{const p=document.createElement('p');p.className='gnote';p.textContent=n;det.append(p)});
+ const h=document.createElement('h4');h.className='gh';h.textContent='Manger avant / après';det.append(h);
+ fuel(name).forEach(([k,v])=>{const p=document.createElement('p');p.className='gnote';const b=document.createElement('b');b.textContent=k+' : ';p.append(b,v);det.append(p)});
+ wrap.append(det);return wrap}
 function renderToday(){
  const evs=allEvs().filter(e=>e.d.slice(0,10)===todayISO&&e.cat!=='NOTE'),done=allActs().filter(a=>a.d.slice(0,10)===todayISO);
  const body=$('planBody');body.innerHTML='';
@@ -135,14 +131,14 @@ function renderToday(){
    asked[todayISO]=1;put('hardAsk',asked);D=await load(cfg);put(KC,D);render()}catch(x){m.textContent=x.message;yes.disabled=no.disabled=false}}}
  const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
  let chgE=null;
- if(evs.length)evs.forEach(e=>{body.append(el('h2','',e.name||e.type));
-  if(isPlan(e)&&!done.length&&cfg)chgE=e;if(e.min)body.append(el('div','muted','≈ '+e.min+' min'));
-  const ch=el('div','chips'),m=(e.desc||'').match(/(\d+ × \d+ (?:m|km|min)) à (\d:\d\d\/km)/),r=(e.desc||'').match(/récup ([^\n,]+?)(?: en trottinant| en marchant)?(?:\n|$)/),hb=(e.desc||'').match(/(\d{3}-\d{3}) bpm/),z=zones();
-  const hr=hb?hb[1]+' bpm':z?(/VMA|Activation/.test(e.name)?'FC '+(z.sv2+5)+'+':/Seuil/.test(e.name)?'FC '+(z.sv2-5)+'-'+(z.sv2+2):/Footing|Sortie|SL/.test(e.name)?'FC < '+z.sv1:''):'';if(hr)ch.append(el('span','c-h',hr));
+ if(evs.length)evs.forEach(e=>{const nm=e.name||e.type,pc=tgtPace(nm);body.append(el('h2','st',nm.split(' · ')[0]));
+  if(isPlan(e)&&!done.length&&cfg)chgE=e;
+  const ch=el('div','tg'),m=(e.desc||'').match(/(\d+ × \d+ (?:m|km|min)) à (\d:\d\d\/km)/),r=(e.desc||'').match(/récup ([^\n,]+?)(?: en trottinant| en marchant)?(?:\n|$)/),hb=(e.desc||'').match(/(\d{3}-\d{3}) bpm/),z=zones();
+  const hr=hb?hb[1]+' bpm':z?(/VMA|Activation/.test(e.name)?'FC '+(z.sv2+5)+'+':/Seuil/.test(e.name)?'FC '+(z.sv2-5)+'-'+(z.sv2+2):/Footing|Sortie|SL/.test(e.name)?'FC < '+z.sv1:''):'';if(pc){const x=el('span');x.append(el('b','',pc),' /km');ch.append(x)}if(hr)ch.append(el('span','',hr));const sk=steps(e.desc||'').km;if(sk>1)ch.append(el('span','','≈ '+Math.round(sk)+' km'));else if(e.min)ch.append(el('span','','≈ '+e.min+' min'));
   if(ch.childNodes.length)body.append(ch);
   body.append(guide(e.desc||'',e.name))});
  else{const nx=allEvs().filter(e=>e.cat!=='NOTE'&&e.d.slice(0,10)>todayISO).sort((a,b)=>a.d<b.d?-1:1)[0];
-  body.append(el('h2','',done.length?'Séance faite':'Repos'),el('div','muted',nx?(nx.d.slice(0,10)===addDays(todayISO,1)?'Demain':fr(nx.d,{weekday:'long',day:'numeric',month:'short'}))+' : '+nx.name:'Rien de prévu au plan.'))}
+  body.append(el('h2','st',done.length?'Séance faite':'Repos'),el('div','muted',nx?(nx.d.slice(0,10)===addDays(todayISO,1)?'Demain':fr(nx.d,{weekday:'long',day:'numeric',month:'short'}))+' : '+nx.name:'Rien de prévu au plan.'))}
  $('chgBtn').hidden=!chgE;$('chgBtn').onclick=()=>openChg(chgE);
  if(done.length){done.forEach(a=>{const b=el('button','done tapd','✓ Fait : '+actLine(a)+' ›');b.type='button';b.onclick=()=>openAct(a);body.append(b)});evs.forEach(e=>{const c=vsPlan(e,done);if(c)body.append(el('p','vs',c))})}
  const pp=planProgress(),pg=$('prog');pg.hidden=true;$('wk').hidden=!pp||todayISO<pp.start||todayISO>pp.last;if(pp)$('wk').textContent='Semaine '+pp.wk+'/'+pp.tot;
@@ -170,13 +166,20 @@ const mbTrail=()=>{const by={};TRAILS0.concat((get('trails')||{}).L||[]).forEach
 const mbEst=t10=>[1.12,1.18].map(e=>t10*Math.pow(KE_MB/10,e));
 const fmtD=d=>new Date(d+'T12:00').toLocaleDateString('fr-FR',{month:'short',year:'numeric'});
 const hm=s=>{const m=Math.round(s/60);return Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')};
+// estimates that move with training: 10 km from the VMA of recent reps, Mont-Blanc from long trail outings; trend vs ~2 weeks ago
 function renderGoals(){
- const days=d=>Math.ceil((new Date(d+'T12:00')-new Date(todayISO+'T12:00'))/864e5),pp=planProgress(),s0='2026-12-21',z=zones();
- const p10=z?Math.min(100,2400/z.ten*100):0,pmb=Math.max(0,Math.min(100,(new Date(todayISO)-new Date(s0))/(new Date(GOALS.dmb)-new Date(s0))*100));
- const gap=z?Math.round(z.ten-2400):0,mt=mbTrail(),mb=mt?[mt.lo,mt.hi]:z?mbEst(z.ten):null;const mo=Math.max(1,days(GOALS.dmb)/30.4),pLo=mb?Math.floor(Math.min(100,54000/mb[1]*100)):0,pHi=mb?Math.floor(Math.min(100,54000/mb[0]*100)):0; // % of the speed needed for sub 15 h
- const g=(t,sub,p,col,body)=>'<details class="goal"><summary><div class="row"><b>'+t+'</b><span class="muted" style="font-size:13px">'+sub+' ›</span></div><div class="bar"><i style="width:'+p+'%'+(col?';background:'+col:'')+'"></i></div></summary><div class="gdet">'+body+'</div></details>';
- $('goals').innerHTML=g('10 km sub 40',(z?Math.floor(p10)+' % · ':'')+GOALS.race10,p10,'var(--iv)',z?'<b>Temps estimé aujourd\'hui : '+fmt(z.ten)+'</b><br>'+(gap>0?'Encore '+fmt(gap)+' à gagner pour passer sous 40:00.':'Tu es sous 40:00, garde le cap.')+'<br><span class="muted">Barre : tu cours à '+Math.floor(p10)+' % de la vitesse sub 40 ('+fmt(z.ten/10)+'/km estimé, 4:00/km visé).</span>':'Pas encore assez de fractionné pour estimer.')+
-  g('90 km Mont-Blanc','sub 15 h'+(mb?' · '+pLo+'-'+pHi+' %':' · J-'+days(GOALS.dmb)),mb?pHi:pmb,mb?'linear-gradient(90deg,var(--accd) '+Math.round(pLo/pHi*100)+'%,var(--acc) 0)':'',mb?'<b>Temps estimé aujourd\'hui : '+hm(mb[0])+' à '+hm(mb[1])+'</b> · J-'+days(GOALS.dmb)+'<br>'+(mb[0]<=54000?'Tu es déjà sous 15 h, garde le cap.':'<b>Encore '+hm(Math.max(0,mb[0]-54000))+' à '+hm(mb[1]-54000)+' à gagner</b> pour passer sous 15 h, soit environ '+Math.round(Math.max(0,mb[0]-54000)/60/mo)+' à '+Math.round((mb[1]-54000)/60/mo)+' min par mois d\'ici la course.')+'<br>Allure moyenne : '+fmt(mb[0]/92)+' à '+fmt(mb[1]/92)+'/km aujourd\'hui, '+fmt(54000/92)+'/km pour 15 h.<br>Tu es à '+pLo+' à '+pHi+' % de la vitesse nécessaire.<br>'+(mt?'Calculé sur tes plus longs trails. Le Mont-Blanc est plus technique et en altitude : vise plutôt le haut de la fourchette.':'Aucun long trail trouvé : estimation tirée de ton 10 km, à prendre avec des pincettes.')+'<br><span class="muted">Barre foncée : estimation prudente, claire : estimation optimiste.</span>':'Pas encore assez de données pour estimer.');
+ const days=d=>Math.ceil((new Date(d+'T12:00')-new Date(todayISO+'T12:00'))/864e5),z=zones(),mt=mbTrail(),mb=mt?[mt.lo,mt.hi]:z?mbEst(z.ten):null;
+ const ago=(H,now)=>{const old=H.filter(x=>x.d<=addDays(todayISO,-14)).pop();return old?now-old.v:null};
+ const H=get('mbHist')||{};if(mb){H[todayISO]=Math.round(mb[0]);put('mbHist',H)}
+ const T=get('tenHist')||{};if(z){T[todayISO]=Math.round(z.ten);put('tenHist',T)}
+ // same estimator on both ends: history only starts now, so the trend shows once 2 weeks are logged
+ const d10=z?ago(Object.keys(T).sort().map(d=>({d,v:T[d]})),z.ten):null,dmb=mb?ago(Object.keys(H).sort().map(d=>({d,v:H[d]})),mb[0]):null;
+ const tr=(d,f,small)=>d==null?['','nouvelle estimation']:Math.abs(d)<small?['','= stable']:d<0?['up','▼ '+f(-d)+' en 2 sem.']:['dn','▲ '+f(d)+' en 2 sem.'];
+ const t10=tr(d10,x=>Math.round(x)+' s',3),tmb=tr(dmb,x=>x>=3600?hm(x):Math.round(x/60)+' min',300);
+ const row=(go,n,v,t,sub)=>'<button type="button" class="est" data-go="'+go+'"><div><div class="n">'+n+'</div><div class="v">'+v+'</div></div><div class="d '+t[0]+'">'+t[1]+'</div><div class="s">'+sub+'</div></button>';
+ $('goals').innerHTML=(z?row('f-ten','10 km · objectif 40:00',fmt(z.ten),t10,z.ten>2400?'Encore '+fmt(z.ten-2400)+' à gagner · bouge après chaque fractionné et test.':'Sous 40:00, garde le cap.'):'<p class="why">10 km : pas encore assez de fractionné pour estimer.</p>')+
+  (mb?row('f-km','Mont-Blanc · objectif 15 h',hm(mb[0]),tmb,'Fourchette '+hm(mb[0])+' – '+hm(mb[1])+' · J-'+days(GOALS.dmb)+' · bouge avec tes longues sorties trail.'):'');
+ $('goals').querySelectorAll('.est').forEach(b=>b.onclick=()=>{show('form');const c=$(b.dataset.go);const g=Object.keys(FSUB).find(k=>FSUB[k].includes(b.dataset.go));if(g)formSub(g);if(c)setTimeout(()=>c.scrollIntoView({block:'start'}),50)});
 }
 const monday=iso=>{const x=new Date(iso.slice(0,10)+'T12:00');x.setDate(x.getDate()-((x.getDay()+6)%7));return localISO(x)};
 const vo2=()=>{const w=D?D.wellness:[];for(let i=w.length-1;i>=0;i--)if(w[i].vo2max)return w[i].vo2max;return null};
@@ -207,6 +210,8 @@ function zones(){
 const zonesText=()=>{const z=zones();return z?'VMA estimée '+z.vma.toFixed(1)+' km/h ('+fmt(3600/z.vma)+'/km) sur '+z.n+' répétitions. SV1 ~'+z.sv1+' bpm, SV2 (seuil) '+z.sv2+' bpm. Zones (allure min/km ; FC) : '+z.rows.map(r=>r[0]+' '+r[1]+' ; '+r[2]).join(' | '):'Zones : pas assez de répétitions pour estimer la VMA.'};
 
 // ---------- plan helpers ----------
+// target pace shown for a session: the name's '· m:ss' part; footings with strides show the footing pace, not the strides'
+const tgtPace=n=>/^Footing \+ \d+ × 100/.test(n||'')?'5:30-5:50':((n||'').split(' · ')[1]||'').replace(/^(vise|fin à) /,'');
 const isPlan=e=>(e.ext||'').startsWith('plan-');
 const isHard=n=>!/^Footing/.test(n||'')&&/VMA|4×4|TEST|Pyramide|× \d+ m\b|× \d+ km/i.test(n||'');
 // where a skipped hard session goes: a later day this week (Mon-Sat, never Thu/Sun) holding an easy plan session (never the long run),
@@ -252,7 +257,27 @@ async function ensureMonth(y,m){
  if(D&&a>=D.from&&z<=addDays(todayISO,120)&&z<=todayISO)return;
  try{const [acts,evs]=await Promise.all([api('/activities?oldest='+a+'&newest='+z,cfg),api('/events?oldest='+a+'&newest='+z,cfg)]);acts.map(mapAct).forEach(x=>extraActs[x.id]=x);evs.map(mapEv).forEach(x=>extraEvs[x.id]=x);renderCal()}catch(e){fetched[k]=0}
 }
-function renderCal(){
+// week list (default) or month grid
+let calM='w',wkStart=null;
+document.querySelectorAll('#calMode button').forEach(b=>b.onclick=()=>{calM=b.dataset.m;document.querySelectorAll('#calMode button').forEach(z=>z.setAttribute('aria-pressed',z===b));$('calWeek').hidden=calM!=='w';$('calMonth').hidden=calM!=='m';renderCal()});
+$('prevW').onclick=()=>{wkStart=addDays(wkStart,-7);renderCal()};$('nextW').onclick=()=>{wkStart=addDays(wkStart,7);renderCal()};
+const COL={run:'var(--run)',iv:'var(--iv)',trail:'var(--trail)',gym:'var(--gym)',other:'var(--other)'};
+function renderWeek(){wkStart=wkStart||monday(todayISO);const d0=new Date(wkStart+'T12:00');ensureMonth(d0.getFullYear(),d0.getMonth());const d6=new Date(addDays(wkStart,6)+'T12:00');ensureMonth(d6.getFullYear(),d6.getMonth());
+ const A=allActs(),E=allEvs().filter(e=>e.cat!=='NOTE'),L=$('wkList');L.innerHTML='';const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+ const f=d=>new Date(d+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long'});$('weekT').textContent=f(wkStart).split(' ')[0]+' – '+f(addDays(wkStart,6));
+ let km=0,dp=0,nd=0,nl=0;
+ for(let i=0;i<7;i++){const iso=addDays(wkStart,i),da=A.filter(a=>a.d.slice(0,10)===iso),de=E.filter(e=>e.d.slice(0,10)===iso),ranR=da.some(a=>RUNT(a.type));
+  const dt=el('div','dt');dt.append(el('small','',new Date(iso+'T12:00').toLocaleDateString('fr-FR',{weekday:'short'}).replace('.','')),el('b','',String(+iso.slice(8))));
+  const mk=(tag,cls)=>{const r=el(tag,'wl'+(cls?' '+cls:'')+(iso===todayISO?' today':''));return r};
+  da.forEach(a=>{if(RUNT(a.type)){km+=a.km;nd++}dp+=a.dplus||0;const pe=RUNT(a.type)&&de.find(e=>isPlan(e));const r=mk('button');r.type='button';r.onclick=()=>openAct(a);
+   const nm=el('div','nm'),ic=el('i');ic.style.background=COL[kind(a)];nm.append(ic,(pe?pe.name.split(' · ')[0]:label(a)));const c=el('div');c.append(nm,el('div','sb',kind(a)==='gym'||kind(a)==='other'?Math.round(a.min)+' min'+(a.note?' · '+a.note:''):String(a.km).replace('.',',')+' km · '+pace(a.min,a.km)+'/km'+(a.hr?' · FC '+a.hr:'')));
+   r.append(dt.cloneNode(true),c,el('span','stt ok','✓ Fait'));L.append(r)});
+  de.filter(e=>!(ranR&&isPlan(e))).forEach(e=>{const past=iso<todayISO;if(!past)nl++;const r=mk('details');const sm=el('summary');const nm=el('div','nm'),ic=el('i');ic.style.background=isHard(e.name)?'var(--iv)':'var(--run)';nm.append(ic,(e.name||'').split(' · ')[0]);
+   const c=el('div');c.append(nm,el('div','sb',(tgtPace(e.name)?tgtPace(e.name)+'/km':'')+(iso===todayISO?' · aujourd\'hui':'')));sm.append(dt.cloneNode(true),c,el('span','stt '+(past?'ko':'pv'),past?'Pas fait':'Prévu'));r.append(sm,guide(e.desc||'',e.name));L.append(r)});
+  if(!da.length&&!de.length){const r=mk('div','off');const c=el('div','nm','Repos');r.append(dt,c,el('span'));L.append(r)}}
+ $('weekS').textContent=String(r1(km)).replace('.',',')+' km'+(dp?' · '+Math.round(dp)+' m D+':'')+' · '+nd+' faite'+(nd>1?'s':'')+(nl?', '+nl+' à venir':'');
+}
+function renderCal(){if(calM==='w')return renderWeek();
  const y=cal.getFullYear(),m=cal.getMonth();ensureMonth(y,m);
  $('monthT').textContent=cal.toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
  const acts=allActs(),evs=allEvs().filter(e=>e.cat!=='NOTE');

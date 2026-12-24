@@ -103,7 +103,12 @@ function steps(desc){const S=[],notes=[];
   else if(c){const n=+c[1];S.push({l,seg:Array.from({length:n},()=>[[+c[2],.9],[60,.1]]).flat(),i:.9})}
   else if(w)S.push({l,seg:[[+w[1]*60,.15]],i:.15,wu:1});else notes.push(l)});
  return{S,notes}}
-function guide(desc){const {S,notes}=steps(desc),wrap=document.createElement('div');wrap.className='guide';if(!S.length){wrap.textContent=desc;return wrap}
+// what to eat around the session, by type. General sports-nutrition habits, not medical advice
+function fuel(n){n=n||'';const long=/longue/i.test(n),km=+((n.match(/(\d+) km/)||[])[1]||0);
+ return isHard(n)?[['Avant','Compote ou banane 30-60 min avant, gel 5-10 min avant si tu en as l\'habitude, quelques gorgées d\'eau. Pas de pâtes, fromage blanc ou chocolat juste avant : trop lourd en fractionné.'],['Après','Dans l\'heure : glucides + protéines (pâtes, fromage blanc, céréales). Un carré de chocolat noir, ça passe.']]
+ :long?[['Avant','Repas ou petit-déj 2 h avant (pain, riz, banane), peu de gras et de fibres.'],['Pendant',km>=14?'Eau, et une compote ou un gel toutes les 40-45 min passé 1 h 15.':'Eau si besoin, rien d\'autre.'],['Après','Glucides + protéines dans l\'heure, et bois bien.']]
+ :[['Avant','Rien de spécial : pars léger, un fruit si tu as faim.'],['Après','Repas normal, bois bien.']]}
+function guide(desc,name){const {S,notes}=steps(desc),wrap=document.createElement('div');wrap.className='guide';if(!S.length){wrap.textContent=desc;return wrap}
  const tot=S.reduce((a,s)=>a+s.seg.reduce((b,x)=>b+x[0],0),0),fr=document.createElement('div');fr.className='frise';fr.setAttribute('aria-hidden','true');
  S.forEach(s=>s.seg.forEach(([t,i])=>{const b=document.createElement('i');b.style.flexGrow=t;b.style.height=(8+i*34)+'px';b.className=i>.6?'w':i>.3?'m':'e';fr.append(b)}));
  const tl=document.createElement('div');tl.className='gtot';tl.textContent='≈ '+Math.round(tot/60)+' min';
@@ -112,10 +117,22 @@ function guide(desc){const {S,notes}=steps(desc),wrap=document.createElement('di
   if(lab){const b=document.createElement('b');b.textContent=lab;li.append(b)}
   const t=document.createElement('span');t.textContent=s.pace?s.l.replace(/ en trottinant/,'').replace(/ (?:à|vers|jusqu'à ~?) ?\d:\d\d(?:-\d:\d\d)?\/km/,'').replace(/ \(Z2, [^)]*\)/,''):s.l;li.append(t);
   if(s.pace){const p=document.createElement('em');p.textContent=s.pace+'/km';li.append(p)}ol.append(li)});
- const det=document.createElement('details');det.className='gdet2';const sm=document.createElement('summary');sm.textContent='Voir les étapes';det.append(sm,ol);notes.forEach(n=>{const p=document.createElement('p');p.className='gnote';p.textContent=n;det.append(p)});wrap.append(fr,det);return wrap}
+ const det=document.createElement('details');det.className='gdet2';const sm=document.createElement('summary');sm.textContent='Voir les étapes';det.append(sm,ol);notes.forEach(n=>{const p=document.createElement('p');p.className='gnote';p.textContent=n;det.append(p)});
+ const nu=document.createElement('details');nu.className='gdet2';const ns=document.createElement('summary');ns.textContent='Manger avant / après';nu.append(ns);
+ fuel(name).forEach(([k,v])=>{const p=document.createElement('p');p.className='gnote';const b=document.createElement('b');b.textContent=k+' : ';p.append(b,v);nu.append(p)});
+ const row=document.createElement('div');row.className='glinks';row.append(det,nu);wrap.append(fr,row);return wrap}
 function renderToday(){
  const evs=allEvs().filter(e=>e.d.slice(0,10)===todayISO&&e.cat!=='NOTE'),done=allActs().filter(a=>a.d.slice(0,10)===todayISO);
  const body=$('planBody');body.innerHTML='';
+ const sun=addDays(todayISO,(7-new Date(todayISO+'T12:00').getDay())%7),asked=get('hardAsk')||{},
+  extra=cfg&&done.some(a=>kind(a)==='iv')&&!evs.some(e=>isPlan(e)&&isHard(e.name))&&!asked[todayISO]?allEvs().filter(e=>isPlan(e)&&isHard(e.name)&&e.d.slice(0,10)>todayISO&&e.d.slice(0,10)<=sun):[];
+ if(extra.length){const box=document.createElement('div');box.className='skipbox';const p=document.createElement('p');
+  p.textContent='Tu as fait du fractionné aujourd\'hui : c\'est ta séance dure de la semaine. On remplace '+extra.map(e=>'« '+e.name+' » ('+fr(e.d,{weekday:'long'})+')').join(' et ')+' par un footing facile ?';
+  const yes=document.createElement('button');yes.className='main';yes.type='button';yes.textContent='Oui, footing facile';const no=document.createElement('button');no.type='button';no.textContent='Non, je garde';
+  const m=document.createElement('p');m.className='msg';const row=document.createElement('div');row.className='skiprow';row.append(yes,no);box.append(p,row,m);body.append(box);
+  no.onclick=()=>{asked[todayISO]=1;put('hardAsk',asked);box.remove()};
+  yes.onclick=async()=>{yes.disabled=no.disabled=true;m.textContent='Mise à jour…';try{for(const e of extra)await req('/athlete/'+encodeURIComponent(cfg.id)+'/events/'+encodeURIComponent(e.id),cfg,{method:'PUT',body:JSON.stringify({name:'Footing 40 min · 5:30-5:50',description:'40 min en footing Z2 (5:30-5:50/km, FC sous 158)\nÀ la place de : '+e.name+', déjà fait en fractionné le '+fr(todayISO,{weekday:'long',day:'numeric'})+'.',moving_time:2400})});
+   asked[todayISO]=1;put('hardAsk',asked);D=await load(cfg);put(KC,D);render()}catch(x){m.textContent=x.message;yes.disabled=no.disabled=false}}}
  const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
  let chgE=null;
  if(evs.length)evs.forEach(e=>{body.append(el('h2','',e.name||e.type));
@@ -123,7 +140,7 @@ function renderToday(){
   const ch=el('div','chips'),m=(e.desc||'').match(/(\d+ × \d+ (?:m|km|min)) à (\d:\d\d\/km)/),r=(e.desc||'').match(/récup ([^\n,]+?)(?: en trottinant| en marchant)?(?:\n|$)/),hb=(e.desc||'').match(/(\d{3}-\d{3}) bpm/),z=zones();
   const hr=hb?hb[1]+' bpm':z?(/VMA|Activation/.test(e.name)?'FC '+(z.sv2+5)+'+':/Seuil/.test(e.name)?'FC '+(z.sv2-5)+'-'+(z.sv2+2):/Footing|Sortie|SL/.test(e.name)?'FC < '+z.sv1:''):'';if(hr)ch.append(el('span','c-h',hr));
   if(ch.childNodes.length)body.append(ch);
-  body.append(guide(e.desc||''))});
+  body.append(guide(e.desc||'',e.name))});
  else{const nx=allEvs().filter(e=>e.cat!=='NOTE'&&e.d.slice(0,10)>todayISO).sort((a,b)=>a.d<b.d?-1:1)[0];
   body.append(el('h2','',done.length?'Séance faite':'Repos'),el('div','muted',nx?(nx.d.slice(0,10)===addDays(todayISO,1)?'Demain':fr(nx.d,{weekday:'long',day:'numeric',month:'short'}))+' : '+nx.name:'Rien de prévu au plan.'))}
  $('chgBtn').hidden=!chgE;$('chgBtn').onclick=()=>openChg(chgE);

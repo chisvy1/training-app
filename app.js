@@ -156,8 +156,10 @@ function renderToday(){
   const hard=ev&&isHard(ev.name),txt=k==='run'||k==='iv'||k==='trail'?'✓':k==='plan'?shortEv(ev):String(+iso.slice(8));
   w+='<div>'+l+'<b class="'+k+(k==='plan'&&hard?' hard':'')+(iso===todayISO?' today':'')+'">'+esc(txt)+'</b></div>'});
  $('week').innerHTML=w;
- const wa=acts.filter(a=>RUNT(a.type)&&monday(a.d)===m),wp=pl.filter(e=>monday(e.d)===m).length,km=wa.reduce((s,a)=>s+a.km,0);
- $('wkKm').textContent=(wp?wa.length+' / '+Math.max(wp,wa.length)+' séances · ':wa.length+' sortie'+(wa.length>1?'s':'')+' · ')+String(r1(km)).replace('.',',')+' km';
+ const wa=acts.filter(a=>RUNT(a.type)&&monday(a.d)===m),km=wa.reduce((s,a)=>s+a.km,0);
+ // done + still to come (later days, or today if nothing run yet): a moved or skipped session can't make the count lie
+ const ranToday=wa.some(x=>x.d.slice(0,10)===todayISO),left=pl.filter(e=>monday(e.d)===m&&(e.d.slice(0,10)>todayISO||e.d.slice(0,10)===todayISO&&!ranToday)).length;
+ $('wkKm').textContent=wa.length+' faite'+(wa.length>1?'s':'')+(left?' · '+left+' à venir':'')+' · '+String(r1(km)).replace('.',',')+' km';
 }
 // Mont-Blanc 90 km: 92 km + 6330 m D+ = ~155 km-effort (100 m D+ = 1 km). Riegel exponent 1.08 on km-effort, from his long outings (>=40 km-effort).
 // TRAILS0 = his long trails read on Garmin Connect (21 Dec 2026, total time); merged with what intervals.icu returns, same day = same outing

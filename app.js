@@ -80,7 +80,7 @@ function render(){
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{show('form');const c=$(b.dataset.go);if(c){const g=Object.keys(FSUB).find(k=>FSUB[k].includes(c.id));if(g)formSub(g);setTimeout(()=>c.scrollIntoView({block:'start'}),50)}});
  }
  $('pulled').textContent='Mis à jour '+new Date(D.pulled).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+' · Garmin via intervals.icu';
- renderToday();renderGoals();renderRenfo();if($('v-cal').classList.contains('on'))renderCal();if($('v-form').classList.contains('on'))drawCharts();
+ renderToday();renderGoals();renderRenfo();renderShoes();if($('v-cal').classList.contains('on'))renderCal();if($('v-form').classList.contains('on'))drawCharts();
 }
 // short label of a planned session for the week strip: VMA, 4×4, Test, 3×2k, 12k, 40'
 const shortEv=e=>{const n=e.name||'',k=n.match(/(\d+) × (\d+) km/),l=n.match(/(\d+) km/);const r=n.match(/\d+ × (\d+) m\b/);return /^Footing/.test(n)&&e.min?e.min+"'":/Pyramide/.test(n)?'Pyra':r?r[1]:/VMA/.test(n)?'VMA':/4×4/.test(n)?'4×4':/TEST/i.test(n)?'Test':k?k[1]+'×'+k[2]+'k':/longue/i.test(n)&&l?l[1]+'k':e.min?e.min+"'":'•'};
@@ -176,10 +176,10 @@ function renderGoals(){
  const d10=z?ago(Object.keys(T).sort().map(d=>({d,v:T[d]})),z.ten):null,dmb=mb?ago(Object.keys(H).sort().map(d=>({d,v:H[d]})),mb[0]):null;
  const tr=(d,f,small)=>d==null?['','nouvelle estimation']:Math.abs(d)<small?['','= stable']:d<0?['up','▼ '+f(-d)+' en 2 sem.']:['dn','▲ '+f(d)+' en 2 sem.'];
  const t10=tr(d10,x=>Math.round(x)+' s',3),tmb=tr(dmb,x=>x>=3600?hm(x):Math.round(x/60)+' min',300);
- const row=(go,n,v,t,sub)=>'<button type="button" class="est" data-go="'+go+'"><div><div class="n">'+n+'</div><div class="v">'+v+'</div></div><div class="d '+t[0]+'">'+t[1]+'</div><div class="s">'+sub+'</div></button>';
+ const row=(go,n,v,t,sub)=>'<div class="est"><div><div class="n">'+n+'</div><div class="v">'+v+'</div></div><div class="d '+t[0]+'">'+t[1]+'</div><div class="s">'+sub+'</div></div>';
  $('goals').innerHTML=(z?row('f-ten','10 km · objectif 40:00',fmt(z.ten),t10,z.ten>2400?'Encore '+fmt(z.ten-2400)+' à gagner · bouge après chaque fractionné et test.':'Sous 40:00, garde le cap.'):'<p class="why">10 km : pas encore assez de fractionné pour estimer.</p>')+
   (mb?row('f-km','Mont-Blanc · objectif 15 h',hm(mb[0]),tmb,'Fourchette '+hm(mb[0])+' – '+hm(mb[1])+' · J-'+days(GOALS.dmb)+' · bouge avec tes longues sorties trail.'):'');
- $('goals').querySelectorAll('.est').forEach(b=>b.onclick=()=>{show('form');const c=$(b.dataset.go);const g=Object.keys(FSUB).find(k=>FSUB[k].includes(b.dataset.go));if(g)formSub(g);if(c)setTimeout(()=>c.scrollIntoView({block:'start'}),50)});
+ 
 }
 const monday=iso=>{const x=new Date(iso.slice(0,10)+'T12:00');x.setDate(x.getDate()-((x.getDay()+6)%7));return localISO(x)};
 const vo2=()=>{const w=D?D.wellness:[];for(let i=w.length-1;i>=0;i--)if(w[i].vo2max)return w[i].vo2max;return null};
@@ -399,7 +399,7 @@ async function setRange(d){RANGE=d;document.querySelectorAll('#range button').fo
 $('range').innerHTML=RANGES.map(([l,d])=>'<button type="button" data-d="'+d+'" aria-pressed="'+(d===42)+'">'+l+'</button>').join('');
 $('range').querySelectorAll('button').forEach(b=>b.onclick=()=>setRange(+b.dataset.d));
 // Forme is split in sections so it isn't one endless scroll
-const FSUB={recup:['f-hrv','f-sleep','f-rhr','f-load'],course:['f-km','f-dp','f-ten','f-vo2','zones','gap'],shoes:['f-shoes'],hist:['f-hist','f-all']};
+const FSUB={recup:['f-hrv','f-sleep','f-rhr','f-load'],course:['f-km','f-dp','f-ten','f-vo2','zones','gap'],hist:['f-hist','f-all']};
 function formSub(k){document.querySelectorAll('#fsub button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===k));
  Object.entries(FSUB).forEach(([g,ids])=>ids.forEach(id=>{const c=$(id);if(c)c.hidden=g!==k}));scrollTo(0,0)}
 $('fsub').querySelectorAll('button').forEach(b=>b.onclick=()=>formSub(b.dataset.s));formSub('recup');

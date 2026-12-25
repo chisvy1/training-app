@@ -80,7 +80,7 @@ function render(){
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{show('form');const c=$(b.dataset.go);if(c){const g=Object.keys(FSUB).find(k=>FSUB[k].includes(c.id));if(g)formSub(g);setTimeout(()=>c.scrollIntoView({block:'start'}),50)}});
  }
  $('pulled').textContent='Mis à jour '+new Date(D.pulled).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+' · Garmin via intervals.icu';
- renderToday();renderGoals();renderRenfo();renderShoes();if($('v-cal').classList.contains('on'))renderCal();if($('v-form').classList.contains('on'))drawCharts();
+ renderToday();renderGoals();renderRenfo();renderShoes();renderZones();if($('v-cal').classList.contains('on'))renderCal();if($('v-form').classList.contains('on'))drawCharts();
 }
 // short label of a planned session for the week strip: VMA, 4×4, Test, 3×2k, 12k, 40'
 const shortEv=e=>{const n=e.name||'',k=n.match(/(\d+) × (\d+) km/),l=n.match(/(\d+) km/);const r=n.match(/\d+ × (\d+) m\b/);return /^Footing/.test(n)&&e.min?e.min+"'":/Pyramide/.test(n)?'Pyra':r?r[1]:/VMA/.test(n)?'VMA':/4×4/.test(n)?'4×4':/TEST/i.test(n)?'Test':k?k[1]+'×'+k[2]+'k':/longue/i.test(n)&&l?l[1]+'k':e.min?e.min+"'":'•'};
@@ -130,8 +130,12 @@ function renderToday(){
   yes.onclick=async()=>{yes.disabled=no.disabled=true;m.textContent='Mise à jour…';try{for(const e of extra)await req('/athlete/'+encodeURIComponent(cfg.id)+'/events/'+encodeURIComponent(e.id),cfg,{method:'PUT',body:JSON.stringify({name:'Footing 40 min · 5:30-5:50',description:'40 min en footing Z2 (5:30-5:50/km, FC sous 158)\nÀ la place de : '+e.name+', déjà fait en fractionné le '+fr(todayISO,{weekday:'long',day:'numeric'})+'.',moving_time:2400})});
    asked[todayISO]=1;put('hardAsk',asked);D=await load(cfg);put(KC,D);render()}catch(x){m.textContent=x.message;yes.disabled=no.disabled=false}}}
  const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
- let chgE=null;
- if(evs.length)evs.forEach(e=>{const nm=e.name||e.type,pc=tgtPace(nm);body.append(el('h2','st',nm.split(' · ')[0]));
+ let chgE=null;const dn=done.filter(a=>RUNT(a.type)&&a.km>0).sort((p,q)=>q.km-p.km)[0];
+ // already ran today: show what was done (the plan's name when it matches), not the plan again
+ if(dn){const pe=evs.find(isPlan),h=el('h2','st',pe?pe.name.split(' · ')[0]:label(dn));const ok=el('span','okb','✓ Fait');h.append(' ',ok);body.append(h);
+  const tg=el('div','tg'),st=(v,u)=>{const x=el('span');x.append(el('b','',v),u);tg.append(x)};st(String(dn.km).replace('.',','),' km');st(pace(dn.min,dn.km),' /km');if(dn.hr)st(String(dn.hr),' bpm moy.');body.append(tg);
+  const lk=el('button','gdet2 lk','Voir le détail ›');lk.type='button';lk.onclick=()=>openAct(dn);body.append(lk)}
+ else if(evs.length)evs.forEach(e=>{const nm=e.name||e.type,pc=tgtPace(nm);body.append(el('h2','st',nm.split(' · ')[0]));
   if(isPlan(e)&&!done.length&&cfg)chgE=e;
   const ch=el('div','tg'),m=(e.desc||'').match(/(\d+ × \d+ (?:m|km|min)) à (\d:\d\d\/km)/),r=(e.desc||'').match(/récup ([^\n,]+?)(?: en trottinant| en marchant)?(?:\n|$)/),hb=(e.desc||'').match(/(\d{3}-\d{3}) bpm/),z=zones();
   const hr=hb?hb[1]+' bpm':z?(/VMA|Activation/.test(e.name)?'FC '+(z.sv2+5)+'+':/Seuil/.test(e.name)?'FC '+(z.sv2-5)+'-'+(z.sv2+2):/Footing|Sortie|SL/.test(e.name)?'FC < '+z.sv1:''):'';if(pc){const x=el('span');x.append(el('b','',pc),' /km');ch.append(x)}if(hr)ch.append(el('span','',hr));const sk=steps(e.desc||'').km;if(sk>1)ch.append(el('span','','≈ '+Math.round(sk)+' km'));else if(e.min)ch.append(el('span','','≈ '+e.min+' min'));
@@ -140,7 +144,7 @@ function renderToday(){
  else{const nx=allEvs().filter(e=>e.cat!=='NOTE'&&e.d.slice(0,10)>todayISO).sort((a,b)=>a.d<b.d?-1:1)[0];
   body.append(el('h2','st',done.length?'Séance faite':'Repos'),el('div','muted',nx?(nx.d.slice(0,10)===addDays(todayISO,1)?'Demain':fr(nx.d,{weekday:'long',day:'numeric',month:'short'}))+' : '+nx.name:'Rien de prévu au plan.'))}
  $('chgBtn').hidden=!chgE;$('chgBtn').onclick=()=>openChg(chgE);
- if(done.length){done.forEach(a=>{const b=el('button','done tapd','✓ Fait : '+actLine(a)+' ›');b.type='button';b.onclick=()=>openAct(a);body.append(b)});evs.forEach(e=>{const c=vsPlan(e,done);if(c)body.append(el('p','vs',c))})}
+ if(done.length){done.filter(a=>a!==dn).forEach(a=>{const b=el('button','done tapd','✓ Fait : '+actLine(a)+' ›');b.type='button';b.onclick=()=>openAct(a);body.append(b)});evs.forEach(e=>{const c=vsPlan(e,done);if(c)body.append(el('p','vs',c))})}
  const pp=planProgress(),pg=$('prog');pg.hidden=true;$('wk').hidden=!pp||todayISO<pp.start||todayISO>pp.last;if(pp)$('wk').textContent='Semaine '+pp.wk+'/'+pp.tot;
  if(pp&&!pg.hidden){const pre=todayISO<pp.start,dt=Math.ceil((new Date(GOALS.d10+'T12:00')-new Date(todayISO+'T12:00'))/864e5);
   pg.querySelector('span').textContent=pre?'Plan : démarre '+fr(pp.start,{weekday:'long',day:'numeric',month:'short'}):'Test 10 km dans '+dt+' j';
@@ -287,10 +291,10 @@ function renderCal(){if(calM==='w')return renderWeek();
   const da=acts.filter(a=>a.d.slice(0,10)===iso),de=evs.filter(e=>e.d.slice(0,10)===iso);
   s+='<button type="button" class="day'+(d.getMonth()!==m?' out':'')+(iso===todayISO?' today':'')+'" data-d="'+iso+'" aria-pressed="'+(iso===selDay)+'" aria-label="'+esc(fr(iso,{weekday:'long',day:'numeric',month:'long'}))+'"><span class="n">'+d.getDate()+'</span>'+
    da.map(a=>'<span class="pill '+kind(a)+'">'+esc(kind(a)==='gym'?'Renfo':kind(a)==='other'?label(a):Math.round(a.km)+'k')+'</span>').join('')+
-   de.map(e=>'<span class="pill plan">'+esc(abbr(e.name||e.type))+'</span>').join('')+'</button>'}
+   de.filter(e=>!(da.some(a=>RUNT(a.type))&&isPlan(e))).map(e=>'<span class="pill plan'+(isHard(e.name)?' hard':'')+'">'+esc(shortEv(e))+'</span>').join('')+'</button>'}
  $('cal').innerHTML=s;
- $('cal').querySelectorAll('.day').forEach(x=>x.onclick=()=>{selDay=x.dataset.d;renderCal()});
- renderDay();
+ // a day opens its week in the list view
+ $('cal').querySelectorAll('.day').forEach(x=>x.onclick=()=>{wkStart=monday(x.dataset.d);document.querySelector('#calMode [data-m=w]').click()});
 }
 function renderDay(){
  $('dayT').textContent=fr(selDay,{weekday:'long',day:'numeric',month:'long'});
@@ -399,11 +403,16 @@ async function setRange(d){RANGE=d;document.querySelectorAll('#range button').fo
 $('range').innerHTML=RANGES.map(([l,d])=>'<button type="button" data-d="'+d+'" aria-pressed="'+(d===42)+'">'+l+'</button>').join('');
 $('range').querySelectorAll('button').forEach(b=>b.onclick=()=>setRange(+b.dataset.d));
 // Forme is split in sections so it isn't one endless scroll
-const FSUB={recup:['f-hrv','f-sleep','f-rhr','f-load'],course:['f-km','f-dp','f-ten','f-vo2','zones','gap'],hist:['f-hist','f-all']};
+const FSUB={recup:['f-hrv','f-sleep','f-rhr','f-load'],course:['f-km','f-dp','f-ten','f-vo2','gap'],hist:['f-hist','f-all']};
 function formSub(k){document.querySelectorAll('#fsub button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===k));
  Object.entries(FSUB).forEach(([g,ids])=>ids.forEach(id=>{const c=$(id);if(c)c.hidden=g!==k}));scrollTo(0,0)}
 $('fsub').querySelectorAll('button').forEach(b=>b.onclick=()=>formSub(b.dataset.s));formSub('recup');
 const LBL={hrv:'HRV (ms)',rhr:'FC repos (bpm)',sleepH:'Sommeil (h)',sleepScore:'Score sommeil',sleepQuality:'Qualité sommeil',avgSleepingHR:'FC nuit (bpm)',ctl:'Forme (CTL)',atl:'Fatigue (ATL)',rampRate:'Progression charge',vo2max:'VO2 max',spO2:'SpO2 (%)',respiration:'Respiration (/min)',steps:'Pas',stress:'Stress',readiness:'Readiness',weight:'Poids (kg)',soreness:'Courbatures',fatigue:'Fatigue ressentie',mood:'Humeur',motivation:'Motivation',injury:'Blessure',hrvSDNN:'HRV SDNN',baevskySI:'Indice de stress'};
+// allures & zones card (Réglages), with the plan recalibration button
+function renderZones(){
+ const z=zones();$('zones').innerHTML=z?'<h3>Tes allures et zones</h3><div class="big">'+z.vma.toFixed(1).replace('.',',')+' <small>km/h de VMA · 10 km estimé ~'+fmt(z.ten)+'</small></div><table class="zt"><tr><th>Zone</th><th>Allure /km</th><th>FC</th></tr>'+z.rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td>'+esc(r[2])+'</td></tr>').join('')+'</table><p class="src">VMA estimée sur tes '+z.n+' dernières répétitions de fractionné, mise à jour à chaque séance. SV2 = FC seuil d\'intervals.icu, SV1 = 72 % de ta FC de réserve. Estimations : un test d\'effort reste plus précis.</p>':'<h3>Tes zones</h3><p class="muted">Pas encore assez de fractionné enregistré pour estimer tes allures.</p>';
+ if(z){$('zones').insertAdjacentHTML('beforeend','<p class="src" style="margin:4px 0 0">'+(z.src==='test'?'VMA tirée de ton test 5 km.':'Après ton test 5 km, la VMA sera tirée de ton chrono.')+'</p><button type="button" id="recal" style="width:100%;margin-top:10px">Recaler le plan sur ma VMA</button><p class="msg" id="recalMsg"></p>');$('recal').onclick=e=>recalPlan(e.currentTarget)}
+}
 function drawCharts(){
  const W=H?H.w:D.wellness,AC=H?H.a:allActs();
  if(S.lh)$('hrvBig').innerHTML=S.lh.hrv+' <small>ms · normale '+Math.round(S.h.m-S.h.sd)+'–'+Math.round(S.h.m+S.h.sd)+'</small>';
@@ -418,9 +427,9 @@ function drawCharts(){
  const nW=Math.min(Math.ceil(RANGE/7),Math.ceil((new Date(todayISO)-new Date((AC[0]||{d:todayISO}).d.slice(0,10)))/6048e5)+1,520),K=[];for(let i=nW-1;i>=0;i--){const m=addDays(monday(todayISO),-7*i);const wk=AC.filter(a=>monday(a.d)===m);K.push({d:m,km:r1(wk.filter(a=>RUNT(a.type)).reduce((s,a)=>s+a.km,0)),dp:Math.round(wk.filter(a=>RUNT(a.type)||a.type==='Hike').reduce((s,a)=>s+(a.dplus||0),0))})}
  $('kmBig').innerHTML=String(K[K.length-1].km).replace('.',',')+' km <small>cette semaine'+(()=>{const p=K.slice(0,-1).filter(x=>x.km>0);return p.length?' · moy. '+(p.reduce((s,x)=>s+x.km,0)/p.length).toFixed(0)+' km':''})()+'</small>';chart('kmChart',K,[{k:'km',c:'var(--run)',label:'Semaine',u:' km',bar:1}],{zero:1});
  $('dpBig').innerHTML=K[K.length-1].dp+' m <small>cette semaine'+(()=>{const p=K.slice(0,-1).filter(x=>x.dp>0);return p.length?' · moy. '+Math.round(p.reduce((s,x)=>s+x.dp,0)/p.length)+' m':''})()+'</small>';chart('dpChart',K,[{k:'dp',c:'var(--trail)',label:'Semaine',u:' m',bar:1}],{zero:1});
- const z=zones();$('zones').innerHTML=z?'<h3>Tes zones (estimées)</h3><div class="big">'+z.vma.toFixed(1).replace('.',',')+' <small>km/h de VMA · 10 km estimé ~'+fmt(z.ten)+'</small></div><table class="zt"><tr><th>Zone</th><th>Allure /km</th><th>FC</th></tr>'+z.rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td>'+esc(r[2])+'</td></tr>').join('')+'</table><p class="src">VMA estimée sur tes '+z.n+' dernières répétitions de fractionné, mise à jour à chaque séance. SV2 = FC seuil d\'intervals.icu, SV1 = 72 % de ta FC de réserve. Estimations : un test d\'effort reste plus précis.</p>':'<h3>Tes zones</h3><p class="muted">Pas encore assez de fractionné enregistré pour estimer tes allures.</p>';
+
  $('allT').innerHTML='<tr><th>Mesure</th><th>Dernière valeur</th><th>Date</th></tr>'+Object.keys(LBL).map(k=>{for(let i=W.length-1;i>=0;i--)if(W[i][k]!=null)return'<tr><td>'+LBL[k]+'</td><td>'+esc(W[i][k])+'</td><td>'+esc(fr(W[i].d))+'</td></tr>';return''}).join('');
- if(z){$('zones').insertAdjacentHTML('beforeend','<p class="src" style="margin:4px 0 0">'+(z.src==='test'?'VMA tirée de ton test 5 km.':'Après ton test 5 km, la VMA sera tirée de ton chrono.')+'</p><button type="button" id="recal" style="width:100%;margin-top:10px">Recaler le plan sur ma VMA</button><p class="msg" id="recalMsg"></p>');$('recal').onclick=e=>recalPlan(e.currentTarget)}
+
  const T=vmaWeeks();$('tenBig').innerHTML=T.length?fmt(T[T.length-1].ten*60)+' <small>estimé sur 10 km · objectif 40:00</small>':'—';
  if(T.length>1)chart('tenChart',T,[{k:'ten',c:'var(--accd)',label:'10 km estimé',u:' min'}],{ref:40});else $('tenTip').textContent='La courbe se remplit semaine après semaine.';
  renderShoes();
@@ -515,6 +524,7 @@ $('rRand').onclick=()=>{const list=reels.filter(r=>!rCat||r.c===rCat);if(!list.l
 renderReels();
 
 // ---------- settings ----------
+$('editCfg').onclick=()=>{$('cfg').hidden=false;$('editCfg').hidden=true};
 $('cfg').addEventListener('submit',async e=>{e.preventDefault();const c={id:$('aid').value.replace(/\s/g,'').toLowerCase(),key:$('akey').value.replace(/\s/g,'')};$('setupMsg').textContent='Connexion…';
  try{D=await load(c);cfg=c;put(KS,c);put(KC,D);$('akey').value='';$('setupMsg').textContent='Connecté ('+c.id+'). Ta clé reste sur ce téléphone.';render();show('today')}catch(err){$('setupMsg').textContent=err.message}});
 $('wipe').onclick=()=>{[KS,KC,'icu-cache','icu-cfg'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});location.reload()};
@@ -523,7 +533,7 @@ $('wipe').onclick=()=>{[KS,KC,'icu-cache','icu-cfg'].forEach(k=>{try{localStorag
 (async()=>{
  D=get(KC);if(D)render();
  if(!cfg){$('readyT').textContent='Non connecté';show('set');return}
- $('aid').value=cfg.id;$('setupMsg').textContent='Connecté ('+cfg.id+'). Ta clé reste sur ce téléphone.';
+ $('aid').value=cfg.id;$('setupMsg').textContent='Connecté ('+cfg.id+'). Ta clé reste sur ce téléphone.';$('cfg').hidden=true;$('editCfg').hidden=false;
  try{D=await load(cfg);put(KC,D);render()}
  catch(err){$('pulled').textContent=(D?'Hors ligne · données de '+new Date(D.pulled).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'. ':'')+err.message}
 })();

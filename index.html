@@ -53,7 +53,7 @@ label.src{display:grid;gap:4px}
 .tile .lbl{color:var(--mute)}.tile b{display:block;font-size:28px;font-weight:800;letter-spacing:-.5px;margin-top:2px}.tile b small{font-size:14px;color:var(--mute);font-weight:600}
 .tile .dl{font-size:12px;font-weight:600;color:var(--okd);margin-top:1px}.tile .dl.n{color:var(--ivd)}.tile svg{width:100%;height:38px;display:block;margin-top:6px}
 .bar{height:8px;border-radius:4px;background:var(--fill);margin-top:10px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--accd);border-radius:4px}
-.goal{margin-top:10px}.skipb{background:none;border:0;color:var(--accd);font-weight:600;font-size:14px;padding:6px 0;min-height:0;margin:2px 0 0}.skipbox{margin:8px 0 4px;padding:12px;border-radius:14px;background:var(--fill);font-size:14px}.skipbox p{margin:0 0 10px}.skiprow{display:grid;gap:8px}.skiprow button{margin:0;min-height:44px;background:var(--card)}.skiprow button.main{background:var(--acc)}.skipb{margin-top:10px!important}#wk{display:none!important}.chgno:focus:not(:focus-visible){outline:none}
+.goal{margin-top:10px}.skipb{background:none;border:0;color:var(--accd);font-weight:600;font-size:14px;padding:6px 0;min-height:0;margin:2px 0 0}.skipbox{margin:8px 0 4px;padding:12px;border-radius:14px;background:var(--fill);font-size:14px}.skipbox p{margin:0 0 10px}.skiprow{display:grid;gap:8px}.skiprow button{margin:0;min-height:44px;background:var(--card)}.skiprow button.main{background:var(--acc)}.skipb{margin-top:10px!important}.pill.plan.hard{border-color:var(--ivd)!important}form[hidden]{display:none!important}.skipbox .msg:empty{display:none}.okb{font-size:14px;font-weight:600;color:var(--okd);vertical-align:middle;margin-left:6px}button.lk{background:none!important;border:0;padding:6px 0!important;min-height:0!important;height:auto!important;color:var(--accd);font-weight:600;font-size:15px;margin-top:8px;text-align:left}#wk{display:none!important}.chgno:focus:not(:focus-visible){outline:none}
 .wl{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;background:var(--card);border-radius:16px;padding:10px 12px;margin-bottom:6px;width:100%;border:0;text-align:left;color:inherit;font:inherit;min-height:0}.wl.off{background:transparent;padding:4px 12px}.wl.today{outline:2px solid var(--ink);outline-offset:-2px}
 .wl .dt{text-align:center;line-height:1.1}.wl .dt small{display:block;font-size:11px;font-weight:700;color:var(--mute);text-transform:uppercase}.wl .dt b{font-size:19px}
 .wl .nm{font-weight:700;font-size:15px;display:flex;align-items:center;gap:7px}.wl .nm i{width:10px;height:10px;border-radius:3px;flex:none}.wl .sb{font-size:13px;color:var(--mute);margin-top:1px}.wl.off .nm{color:var(--mute);font-weight:600}
@@ -131,7 +131,7 @@ button.link{background:none;min-height:32px;padding:0;color:var(--accd);font-siz
 .day.out{opacity:.35}.day.today .n{color:var(--accd)}.day[aria-pressed=true]{border-color:var(--accd)}
 .pill{display:block;border-radius:5px;padding:1px 3px;font-size:10.5px;letter-spacing:-.2px;font-weight:600;line-height:1.35;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pill.run{background:var(--run)}.pill.iv{background:var(--iv)}.pill.gym{background:var(--gym)}.pill.trail{background:var(--trail)}.pill.other{background:var(--other)}
-.pill.plan{background:transparent;color:var(--ink);border:1.5px dashed var(--mute)}
+.pill.plan{background:transparent;color:var(--ink);border:1.5px solid var(--accd)}
 .legend{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--mute)}
 .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .dl{display:grid;gap:8px;margin-top:10px}
@@ -145,8 +145,8 @@ button.link{background:none;min-height:32px;padding:0;color:var(--accd);font-siz
   <div id="calMonth" hidden>
   <div class="calh"><button type="button" id="prevM" aria-label="Mois précédent">‹</button><h3 id="monthT"></h3><button type="button" id="nextM" aria-label="Mois suivant">›</button></div>
   <div class="cal" id="cal"></div>
-  <div class="legend"><span><i style="background:var(--run)"></i>Course</span><span><i style="background:var(--trail)"></i>Trail</span><span><i style="background:var(--iv)"></i>Fractionné</span><span><i style="background:var(--gym)"></i>Renfo</span><span><i style="background:var(--other)"></i>Autre</span><span><i style="border:1.5px dashed var(--mute)"></i>Prévu</span></div>
-  <div class="card d-day"><h3 id="dayT" style="text-transform:capitalize"></h3><div class="dl" id="dayL"></div></div>
+  <div class="legend"><span><i style="background:var(--run)"></i>Course</span><span><i style="background:var(--trail)"></i>Trail</span><span><i style="background:var(--iv)"></i>Fractionné</span><span><i style="background:var(--gym)"></i>Renfo</span><span><i style="background:var(--other)"></i>Autre</span><span><i style="border:1.5px solid var(--accd);background:transparent"></i>Prévu</span></div>
+  <div hidden><h3 id="dayT"></h3><div id="dayL"></div></div>
   </div>
 </section>
 
@@ -200,9 +200,11 @@ button.link{background:none;min-height:32px;padding:0;color:var(--accd);font-siz
    <form id="shoeAdd" class="shoeadd"><b>Nouvelle paire</b><input id="shN" placeholder="Nom (ex. Salomon Genesis 2)" required autocomplete="off"><div class="row2"><select id="shT" aria-label="Type"><option value="Run">Route</option><option value="TrailRun">Trail</option></select><input id="shKm" type="number" inputmode="numeric" min="0" placeholder="Km faits" aria-label="Km déjà faits"><input id="shMax" type="number" inputmode="numeric" min="100" placeholder="Repère km" aria-label="Repère d'usure en km"></div><button type="submit">Ajouter</button></form>
    <p class="src" style="margin:8px 0 0">Automatique : chaque sortie route va sur ta paire route active, chaque sortie trail sur ta paire trail active. Une nouvelle paire remplace l'ancienne du même type, qui reste visible en « Retirée ». Repères d'usure : haut de fourchette des tests (Evo SL 800 km, Genesis 700 km).</p></div>
   <div class="card" id="zones"></div>
+  <div class="card"><h3>Plan d'entraînement</h3><p class="src" style="margin:6px 0 10px">Recharge le plan d'origine dans intervals.icu. Ça efface les séances que tu as décalées avec « Changer ».</p><button type="button" id="syncPlan" style="width:100%">Mettre à jour le plan</button><p class="msg" id="syncMsg" style="margin:6px 0 0"></p></div>
   <div class="card">
-    <p class="muted" id="setupMsg" style="margin-top:0">Ta clé intervals.icu reste sur ce téléphone : l'app ne l'envoie qu'à intervals.icu.</p>
-    <form id="cfg" autocomplete="off" style="display:grid;gap:12px">
+    <h3>intervals.icu</h3><p class="muted" id="setupMsg" style="margin:6px 0 0">Ta clé intervals.icu reste sur ce téléphone : l'app ne l'envoie qu'à intervals.icu.</p>
+    <button type="button" id="editCfg" class="chg" hidden style="margin-top:8px">Modifier la connexion</button>
+    <form id="cfg" autocomplete="off" style="display:grid;gap:12px;margin-top:12px">
       <label class="src">ID athlète intervals.icu<input id="aid" placeholder="i123456" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
       <label class="src">Clé API intervals.icu<input id="akey" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
       <button class="main" type="submit">Enregistrer et charger</button>
@@ -213,7 +215,6 @@ button.link{background:none;min-height:32px;padding:0;color:var(--accd);font-siz
     <ol class="src" style="margin:0 0 10px;padding-left:18px;line-height:1.6"><li>Copie le lien ci-dessous</li><li>Colle-le dans <b>Safari</b> (pas dans l'app)</li><li>Partager → Sur l'écran d'accueil</li><li>Supprime l'ancienne icône</li></ol>
     <div class="src" id="iconUrl" style="word-break:break-all;background:var(--fill);padding:8px 10px;border-radius:10px;font-family:ui-monospace,monospace"></div>
     <button type="button" id="copyIcon" style="width:100%;margin-top:8px">Copier le lien</button></div>
-  <button type="button" id="syncPlan" style="margin-top:14px;width:100%">Mettre à jour le plan</button><p class="msg" id="syncMsg" style="margin:6px 0 0"></p>
   <button type="button" id="wipe" style="margin-top:14px;width:100%;color:var(--badd);background:var(--card)">Effacer la clé et les données de ce téléphone</button>
   <p class="src" style="margin-top:14px">Le coach est Claude : il ne remplace ni un coach diplômé ni un médecin.</p>
 </section>

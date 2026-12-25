@@ -131,6 +131,7 @@ function renderToday(){
    asked[todayISO]=1;put('hardAsk',asked);D=await load(cfg);put(KC,D);render()}catch(x){m.textContent=x.message;yes.disabled=no.disabled=false}}}
  const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
  let chgE=null;const dn=done.filter(a=>RUNT(a.type)&&a.km>0).sort((p,q)=>q.km-p.km)[0];
+ body.closest('.hero').dataset.s=dn?'done':evs.some(e=>isHard(e.name))?'hard':evs.length?'easy':'rest';
  // already ran today: show what was done (the plan's name when it matches), not the plan again
  if(dn){const pe=evs.find(isPlan),h=el('h2','st',pe?pe.name.split(' · ')[0]:label(dn));const ok=el('span','okb','✓ Fait');h.append(' ',ok);body.append(h);
   const tg=el('div','tg'),st=(v,u)=>{const x=el('span');x.append(el('b','',v),u);tg.append(x)};st(String(dn.km).replace('.',','),' km');st(pace(dn.min,dn.km),' /km');if(dn.hr)st(String(dn.hr),' bpm moy.');body.append(tg);
@@ -150,12 +151,13 @@ function renderToday(){
   pg.querySelector('span').textContent=pre?'Plan : démarre '+fr(pp.start,{weekday:'long',day:'numeric',month:'short'}):'Test 10 km dans '+dt+' j';
   pg.querySelector('i').style.width=(pre?0:Math.min(100,(pp.wk-1)/pp.tot*100+100/pp.tot/2))+'%'}
  // week strip
- const m=monday(todayISO),acts=allActs(),pl=allEvs().filter(e=>e.cat!=='NOTE');let w='';
+ const m=monday(todayISO),acts=allActs(),pl=allEvs().filter(e=>e.cat!=='NOTE'),bars=[];
  ['L','M','M','J','V','S','D'].forEach((l,i)=>{const iso=addDays(m,i),da=acts.filter(a=>a.d.slice(0,10)===iso),ev=pl.find(e=>e.d.slice(0,10)===iso),hasPlan=!!ev;
   const k=da.some(a=>kind(a)==='iv')?'iv':da.some(a=>kind(a)==='trail')?'trail':da.some(a=>kind(a)==='run')?'run':hasPlan?'plan':'';
-  const hard=ev&&isHard(ev.name),txt=k==='run'||k==='iv'||k==='trail'?'✓':k==='plan'?shortEv(ev):String(+iso.slice(8));
-  w+='<div>'+l+'<b class="'+k+(k==='plan'&&hard?' hard':'')+(iso===todayISO?' today':'')+'">'+esc(txt)+'</b></div>'});
- $('week').innerHTML=w;
+  const hard=ev&&isHard(ev.name),dk=da.filter(a=>RUNT(a.type)).reduce((p,a)=>p+a.km,0),pk=ev&&!dk?steps(ev.desc||'').km:0,v=dk||pk,gym=da.some(a=>kind(a)==='gym');
+  bars.push({l,k,hard,v,gym,today:iso===todayISO,txt:dk?String(Math.round(dk)):k==='plan'?shortEv(ev):''})});
+ const mx=Math.max(8,...bars.map(b=>b.v));
+ $('week').innerHTML=bars.map(b=>'<div class="wd'+(b.today?' today':'')+'"><span class="wv">'+esc(b.txt)+'</span><i class="wb '+b.k+(b.k==='plan'&&b.hard?' hard':'')+'" style="height:'+(b.v?Math.max(10,Math.round(b.v/mx*64)):4)+'px"></i>'+(b.gym?'<i class="wg"></i>':'')+'<span class="wdl">'+b.l+'</span></div>').join('');
  const wa=acts.filter(a=>RUNT(a.type)&&monday(a.d)===m),km=wa.reduce((s,a)=>s+a.km,0);
  // done + still to come (later days, or today if nothing run yet): a moved or skipped session can't make the count lie
  const ranToday=wa.some(x=>x.d.slice(0,10)===todayISO),left=pl.filter(e=>monday(e.d)===m&&(e.d.slice(0,10)>todayISO||e.d.slice(0,10)===todayISO&&!ranToday)).length;
@@ -181,8 +183,8 @@ function renderGoals(){
  const tr=(d,f,small)=>d==null?['','nouvelle estimation']:Math.abs(d)<small?['','= stable']:d<0?['up','▼ '+f(-d)+' en 2 sem.']:['dn','▲ '+f(d)+' en 2 sem.'];
  const t10=tr(d10,x=>Math.round(x)+' s',3),tmb=tr(dmb,x=>x>=3600?hm(x):Math.round(x/60)+' min',300);
  const row=(go,n,v,t,sub)=>'<div class="est"><div><div class="n">'+n+'</div><div class="v">'+v+'</div></div><div class="d '+t[0]+'">'+t[1]+'</div><div class="s">'+sub+'</div></div>';
- $('goals').innerHTML=(z?row('f-ten','10 km · objectif 40:00',fmt(z.ten),t10,z.ten>2400?'Encore '+fmt(z.ten-2400)+' à gagner · bouge après chaque fractionné et test.':'Sous 40:00, garde le cap.'):'<p class="why">10 km : pas encore assez de fractionné pour estimer.</p>')+
-  (mb?row('f-km','Mont-Blanc · objectif 15 h',hm(mb[0]),tmb,'Fourchette '+hm(mb[0])+' – '+hm(mb[1])+' · J-'+days(GOALS.dmb)+' · bouge avec tes longues sorties trail.'):'');
+ $('goals').innerHTML=(z?row('f-ten','10 km',fmt(z.ten),t10,z.ten>2400?'Objectif 40:00, encore '+fmt(z.ten-2400):'Sous l\'objectif de 40:00'):'<p class="why">10 km : pas encore assez de fractionné pour estimer.</p>')+
+  (mb?row('f-km','90 km Mont-Blanc',hm(mb[0]),tmb,'à '+hm(mb[1])+'. Objectif 15 h, J-'+days(GOALS.dmb)):'');
  
 }
 const monday=iso=>{const x=new Date(iso.slice(0,10)+'T12:00');x.setDate(x.getDate()-((x.getDay()+6)%7));return localISO(x)};

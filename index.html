@@ -303,6 +303,26 @@ button{border-radius:10px}button.main,.main{background:var(--acc)!important;colo
 #chgSheet .opt{border-radius:12px}#chgSheet button:focus:not(:focus-visible),#feuSheet button:focus:not(:focus-visible){outline:none}#chgSheet .ico{display:none!important}
 nav.tabs{background:color-mix(in srgb,var(--card) 92%,transparent)!important;backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px)}
 
+
+/* ---- design v3 "carnet de course": rounded sport type, one coloured tile for today, week as a profile ---- */
+:root{--rd:ui-rounded,"SF Pro Rounded","Nunito",system-ui,sans-serif;--t-easy:light-dark(#dfe9ff,#1d2a44);--t-hard:light-dark(#ffe4d4,#45291c);--t-rest:light-dark(#ece6fb,#2a2440);--t-done:light-dark(#daf2e4,#1b3627)}
+h1,.hero #planBody h2.st,.est .v,.tg span b,.tg span:not(:has(b)),.wv,#feuSheet h2,#chgSheet h2,.big{font-family:var(--rd)}
+h1{font-size:36px;font-weight:800;letter-spacing:-.4px}
+.card.hero{border-radius:26px;padding:20px;background:var(--t-easy);transition:background .3s}.card.hero[data-s=hard]{background:var(--t-hard)}.card.hero[data-s=rest]{background:var(--t-rest)}.card.hero[data-s=done]{background:var(--t-done)}
+.hero #planBody h2.st{font-size:clamp(26px,8vw,34px);font-weight:800;letter-spacing:-.6px;line-height:1.08;margin:18px 0 14px;text-wrap:balance}
+.hero .tg{border-color:color-mix(in srgb,var(--ink) 10%,transparent)}.hero .tg span{border-left-color:color-mix(in srgb,var(--ink) 10%,transparent)}.hero .tg span b,.hero .tg span:not(:has(b)){font-size:22px!important;font-weight:800}
+.hero .hbtns button{background:color-mix(in srgb,var(--card) 70%,transparent)!important}.hero .skipbox{background:color-mix(in srgb,var(--card) 65%,transparent)}
+.hero .why{color:color-mix(in srgb,var(--ink) 65%,transparent)}
+.week{display:grid!important;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;height:112px;margin-top:12px!important}
+.wd{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;position:relative}
+.wv{font-size:12px;font-weight:700;color:var(--mute);margin-bottom:4px;white-space:nowrap}
+.wb{display:block;width:100%;max-width:34px;border-radius:9px;background:var(--fill)}.wb.run{background:var(--run)}.wb.iv{background:var(--iv)}.wb.trail{background:var(--trail)}
+.wb.plan{background:transparent;box-shadow:inset 0 0 0 2px var(--run)}.wb.plan.hard{box-shadow:inset 0 0 0 2px var(--iv)}
+.wg{position:absolute;bottom:26px;width:7px;height:7px;border-radius:50%;background:var(--gym)}
+.wdl{font-size:12px;font-weight:600;color:var(--mute);margin-top:6px;width:24px;height:24px;display:grid;place-items:center;border-radius:50%}.wd.today .wdl{background:var(--ink);color:var(--card)}.wd.today .wv{color:var(--ink)}
+#goals{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}#goals .est{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:14px;border:0;border-radius:18px;background:var(--t-hard)}#goals .est+.est{background:var(--t-done)}
+#goals .est .v{font-size:30px;font-weight:800;order:1}#goals .est .n{order:0;font-size:12px}#goals .est .d{order:2;text-align:left;color:var(--mute);font-weight:600}#goals .est .d.up{color:var(--okd)}#goals .est .d.dn{color:var(--warnd)}#goals .est .s{order:3;font-size:11.5px;line-height:1.35;margin-top:4px}
+.d-goals{background:transparent!important;padding:0!important}.d-goals>.lbl{padding:0 4px}
 </style>
 <nav class="tabs" aria-label="Navigation">
   <button type="button" data-v="today" aria-current="page"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Aujourd'hui</button>

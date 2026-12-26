@@ -101,11 +101,6 @@ function steps(desc){const S=[],notes=[];let km=0;
   else if(c){const n=+c[1];km+=n*.1;S.push({l,seg:Array.from({length:n},()=>[[+c[2],.9],[60,.1]]).flat(),i:.9})}
   else if(w){km+=w[1]*60/340;S.push({l,seg:[[+w[1]*60,.15]],i:.15,wu:1})}else notes.push(l)});
  return{S,notes,km}}
-// what to eat around the session, by type. General sports-nutrition habits, not medical advice
-function fuel(n){n=n||'';const long=/longue/i.test(n),km=+((n.match(/(\d+) km/)||[])[1]||0);
- return isHard(n)?[['Avant','Compote ou banane 30-60 min avant, gel 5-10 min avant si tu en as l\'habitude, quelques gorgées d\'eau. Pas de pâtes, fromage blanc ou chocolat juste avant : trop lourd en fractionné.'],['Après','Dans l\'heure : glucides + protéines (pâtes, fromage blanc, céréales). Un carré de chocolat noir, ça passe.']]
- :long?[['Avant','Repas ou petit-déj 2 h avant (pain, riz, banane), peu de gras et de fibres.'],['Pendant',km>=14?'Eau, et une compote ou un gel toutes les 40-45 min passé 1 h 15.':'Eau si besoin, rien d\'autre.'],['Après','Glucides + protéines dans l\'heure, et bois bien.']]
- :[['Avant','Rien de spécial : pars léger, un fruit si tu as faim.'],['Après','Repas normal, bois bien.']]}
 function guide(desc,name){const {S,notes}=steps(desc),wrap=document.createElement('div');wrap.className='guide';if(!S.length){wrap.textContent=desc;return wrap}
  const tot=S.reduce((a,s)=>a+s.seg.reduce((b,x)=>b+x[0],0),0),fr=document.createElement('div');fr.className='frise';fr.setAttribute('aria-hidden','true');
  S.forEach(s=>s.seg.forEach(([t,i])=>{const b=document.createElement('i');b.style.flexGrow=t;b.style.height=(8+i*34)+'px';b.className=i>.6?'w':i>.3?'m':'e';fr.append(b)}));
@@ -116,8 +111,6 @@ function guide(desc,name){const {S,notes}=steps(desc),wrap=document.createElemen
   const t=document.createElement('span');t.textContent=s.pace?s.l.replace(/ en trottinant/,'').replace(/ (?:à|vers|jusqu'à ~?) ?\d:\d\d(?:-\d:\d\d)?\/km/,'').replace(/ \(Z2, [^)]*\)/,''):s.l;li.append(t);
   if(s.pace){const p=document.createElement('em');p.textContent=s.pace+'/km';li.append(p)}ol.append(li)});
  const det=document.createElement('details');det.className='gdet2';const sm=document.createElement('summary');sm.textContent='Voir la séance';det.append(sm,fr,ol);notes.forEach(n=>{const p=document.createElement('p');p.className='gnote';p.textContent=n;det.append(p)});
- const h=document.createElement('h4');h.className='gh';h.textContent='Manger avant / après';det.append(h);
- fuel(name).forEach(([k,v])=>{const p=document.createElement('p');p.className='gnote';const b=document.createElement('b');b.textContent=k+' : ';p.append(b,v);det.append(p)});
  wrap.append(det);return wrap}
 // why this session (the "brief"), by type
 const whyEv=n=>{n=n||'';return /4×4/.test(n)?'Développe ton VO2 max : 4 blocs durs mais tenables, c\'est la séance reine des Norvégiens.':/TEST/i.test(n)?'Un chrono pour savoir où tu en es et recaler tes allures.':/sub 40|4:00/.test(n)&&isHard(n)?'L\'allure exacte du sub 40 : ton corps apprend à la tenir.':isHard(n)?'Ta vitesse max (VMA) : c\'est elle qui tire ton 10 km vers le bas.':/longue/i.test(n)?'L\'endurance de base, le socle du sub 40 et du Mont-Blanc. Lent, c\'est bien.':/côtes/.test(n)?'Force et foulée, sans fatigue.':/100 m|200 m|1 min/.test(n)?'Footing facile + quelques accélérations pour garder du rythme.':'Récupérer tout en gardant du volume. Facile, vraiment.'};

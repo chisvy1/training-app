@@ -82,7 +82,7 @@ function render(){
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{show('form');const c=$(b.dataset.go);if(c){const g=Object.keys(FSUB).find(k=>FSUB[k].includes(c.id));if(g)formSub(g);setTimeout(()=>c.scrollIntoView({block:'start'}),50)}});
  }
  $('pulled').textContent='Mis à jour '+new Date(D.pulled).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+' · Garmin via intervals.icu';
- renderToday();renderGoals();renderRenfo();renderShoes();renderZones();if($('v-cal').classList.contains('on'))renderCal();if($('v-form').classList.contains('on'))drawCharts();
+ renderToday();renderWrap();renderGoals();renderRenfo();renderShoes();renderZones();if($('v-cal').classList.contains('on'))renderCal();if($('v-form').classList.contains('on'))drawCharts();
 }
 // short label of a planned session for the week strip: VMA, 4×4, Test, 3×2k, 12k, 40'
 const shortEv=e=>{const n=e.name||'',k=n.match(/(\d+) × (\d+) km/),l=n.match(/(\d+) km/);const r=n.match(/\d+ × (\d+) m\b/);return /^Footing/.test(n)&&e.min?e.min+"'":/Pyramide/.test(n)?'Pyra':r?r[1]:/VMA/.test(n)?'VMA':/4×4/.test(n)?'4×4':/TEST/i.test(n)?'Test':k?k[1]+'×'+k[2]+'k':/longue/i.test(n)&&l?l[1]+'k':e.min?e.min+"'":'•'};
@@ -119,6 +119,23 @@ function guide(desc,name){const {S,notes}=steps(desc),wrap=document.createElemen
  const h=document.createElement('h4');h.className='gh';h.textContent='Manger avant / après';det.append(h);
  fuel(name).forEach(([k,v])=>{const p=document.createElement('p');p.className='gnote';const b=document.createElement('b');b.textContent=k+' : ';p.append(b,v);det.append(p)});
  wrap.append(det);return wrap}
+// why this session (the "brief"), by type
+const whyEv=n=>{n=n||'';return /4×4/.test(n)?'Développe ton VO2 max : 4 blocs durs mais tenables, c\'est la séance reine des Norvégiens.':/TEST/i.test(n)?'Un chrono pour savoir où tu en es et recaler tes allures.':/sub 40|4:00/.test(n)&&isHard(n)?'L\'allure exacte du sub 40 : ton corps apprend à la tenir.':isHard(n)?'Ta vitesse max (VMA) : c\'est elle qui tire ton 10 km vers le bas.':/longue/i.test(n)?'L\'endurance de base, le socle du sub 40 et du Mont-Blanc. Lent, c\'est bien.':/côtes/.test(n)?'Force et foulée, sans fatigue.':/100 m|200 m|1 min/.test(n)?'Footing facile + quelques accélérations pour garder du rythme.':'Récupérer tout en gardant du volume. Facile, vraiment.'};
+// after the run (the "debrief"): did it match the plan? intervals → rep pace vs target, easy runs → HR vs SV1
+function debrief(a,pe,z){const tp=pe&&(tgtPace(pe.name).match(/\d:\d\d/)||[])[0],sec=x=>+x.split(':')[0]*60+ +x.split(':')[1];
+ if(pe&&isHard(pe.name)&&tp&&a.reps&&a.reps.length){const T=sec(tp),W=a.reps.filter(r=>r.m>=150&&r.t/r.m*1000<T+25);if(W.length){const p=W.reduce((s,r)=>s+r.t/r.m*1000,0)/W.length,d=Math.round(p-T);
+  return (Math.abs(d)<=3?'Pile dans l\'allure : ':d<0?'Plus vite que la cible ('+(-d)+' s/km) : solide, mais ne te crame pas. ':'Un peu en dessous de la cible (+'+d+' s/km). ')+W.length+' répétitions à '+fmt(p)+'/km en moyenne.'}}
+ const cap=z?z.sv1:158;if(!pe||!isHard(pe.name)){if(!a.hr)return'';return a.hr>cap+3?'FC moyenne '+a.hr+', au-dessus de '+cap+' : trop vite pour une sortie facile. Ralentis la prochaine fois.':'Bien maîtrisé : FC moyenne '+a.hr+', sous '+cap+'.'}return''}
+// weekly wrap, Sunday (this week) and Monday (last week)
+function renderWrap(){const wd=new Date(todayISO+'T12:00').getDay(),box=$('wrap');if(wd!==0&&wd!==1){box.hidden=true;return}
+ const m=wd===1?addDays(monday(todayISO),-7):monday(todayISO),end=addDays(m,6),A=allActs().filter(a=>a.d.slice(0,10)>=m&&a.d.slice(0,10)<=end),R=A.filter(a=>RUNT(a.type)),
+  P=allEvs().filter(e=>isPlan(e)&&e.d.slice(0,10)>=m&&e.d.slice(0,10)<=end),km=R.reduce((p,a)=>p+a.km,0),dp=A.reduce((p,a)=>p+(a.dplus||0),0),lg=R.reduce((p,a)=>Math.max(p,a.km),0),
+  pk=allActs().filter(a=>RUNT(a.type)&&monday(a.d)===addDays(m,-7)).reduce((p,a)=>p+a.km,0),hard=R.filter(a=>kind(a)==='iv').length,miss=P.filter(e=>!R.some(a=>a.d.slice(0,10)===e.d.slice(0,10))).length;
+ const f=x=>String(Math.round(x*10)/10).replace('.',',');
+ box.innerHTML='<h3>'+(wd===1?'Ta semaine dernière':'Ta semaine')+'</h3><div class="wk"><b>'+f(km)+' km</b><span>'+(pk?(km>=pk?'+':'')+Math.round((km-pk)/pk*100)+' % vs la précédente':'')+'</span></div>'+
+  '<dl><div><dt>Sorties</dt><dd>'+R.length+'</dd></div><div><dt>Plus longue</dt><dd>'+f(lg)+' km</dd></div><div><dt>D+</dt><dd>'+Math.round(dp)+' m</dd></div></dl>'+
+  '<p>'+(miss&&wd===1?miss+' séance'+(miss>1?'s':'')+' du plan pas faite'+(miss>1?'s':'')+' : pas grave, on ne rattrape pas. ':'')+(hard?hard+' séance'+(hard>1?'s':'')+' de fractionné. ':'Pas de fractionné cette semaine. ')+(pk&&km>pk*1.15?'Gros volume en plus : surveille la fatigue.':'')+'</p>';
+ box.hidden=false}
 function renderToday(){
  const evs=allEvs().filter(e=>e.d.slice(0,10)===todayISO&&e.cat!=='NOTE'),done=allActs().filter(a=>a.d.slice(0,10)===todayISO);
  const body=$('planBody');body.innerHTML='';
@@ -137,8 +154,9 @@ function renderToday(){
  // already ran today: show what was done (the plan's name when it matches), not the plan again
  if(dn){const pe=evs.find(isPlan),h=el('h2','st',pe?pe.name.split(' · ')[0]:label(dn));const ok=el('span','okb','✓ Fait');h.append(' ',ok);body.append(h);
   const tg=el('div','tg'),st=(v,u)=>{const x=el('span');x.append(el('b','',v),u);tg.append(x)};st(String(dn.km).replace('.',','),' km');st(pace(dn.min,dn.km),' /km');if(dn.hr)st(String(dn.hr),' bpm moy.');body.append(tg);
+  const db=debrief(dn,pe,zones());if(db)body.append(el('p','brief',db));
   const lk=el('button','gdet2 lk','Voir le détail ›');lk.type='button';lk.onclick=()=>openAct(dn);body.append(lk)}
- else if(evs.length)evs.forEach(e=>{const nm=e.name||e.type,pc=tgtPace(nm);body.append(el('h2','st',nm.split(' · ')[0]));
+ else if(evs.length)evs.forEach(e=>{const nm=e.name||e.type,pc=tgtPace(nm);body.append(el('h2','st',nm.split(' · ')[0]));if(isPlan(e))body.append(el('p','brief',whyEv(nm)));
   if(isPlan(e)&&!done.length&&cfg)chgE=e;
   const ch=el('div','tg'),m=(e.desc||'').match(/(\d+ × \d+ (?:m|km|min)) à (\d:\d\d\/km)/),r=(e.desc||'').match(/récup ([^\n,]+?)(?: en trottinant| en marchant)?(?:\n|$)/),hb=(e.desc||'').match(/(\d{3}-\d{3}) bpm/),z=zones();
   const hr=hb?hb[1]+' bpm':z?(/VMA|Activation/.test(e.name)?'FC '+(z.sv2+5)+'+':/Seuil/.test(e.name)?'FC '+(z.sv2-5)+'-'+(z.sv2+2):/Footing|Sortie|SL/.test(e.name)?'FC < '+z.sv1:''):'';if(pc){const x=el('span');x.append(el('b','',pc),' /km');ch.append(x)}if(hr)ch.append(el('span','',hr));const sk=steps(e.desc||'').km;if(sk>1)ch.append(el('span','','≈ '+Math.round(sk)+' km'));else if(e.min)ch.append(el('span','','≈ '+e.min+' min'));

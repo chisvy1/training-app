@@ -61,7 +61,9 @@ document.querySelectorAll('nav.tabs button').forEach(x=>x.onclick=()=>show(x.dat
 let st=['ok','',''],S={};
 function stats(W,k){const v=W.map(x=>x[k]).filter(x=>x!=null);if(!v.length)return{m:0,sd:1};const m=v.reduce((a,b)=>a+b,0)/v.length;return{m,sd:Math.sqrt(v.reduce((a,b)=>a+(b-m)**2,0)/v.length)||1}}
 // "feu" sheet: each signal placed against its normal band (mean ± 1 sd), the band drawn on mean ± 3 sd
-function openFeu(st){const f=$('feu2');f.className='feu '+st[0];f.lastChild.textContent=st[1];
+// sheets open without a focus ring on their first button (touch UI)
+{const sm=HTMLDialogElement.prototype.showModal;HTMLDialogElement.prototype.showModal=function(){sm.call(this);if(document.activeElement)document.activeElement.blur()}}
+function openFeu(st){$('feu2').lastChild.textContent=st[1];
  const row=(l,v,u,b,good,hint,dec)=>{if(v==null)return'';const q=x=>String(dec?Math.round(x*10)/10:Math.round(x)).replace('.',',');const lo=b.m-3*b.sd,X=x=>Math.max(0,Math.min(100,(x-lo)/(6*b.sd)*100)),d=v-b.m,ok=good>0?d>=-b.sd*.5:d<=b.sd*.5;
   return'<div class="fm"><div class="row"><b>'+l+' '+String(v).replace('.',',')+u+'</b><span style="color:var('+(ok?'--okd':'--warnd')+')">'+(d>=0?'+':'−')+q(Math.abs(d))+(ok?' ✓':' !')+'</span></div><div class="fbar"><u style="left:'+X(b.m-b.sd)+'%;width:'+(X(b.m+b.sd)-X(b.m-b.sd))+'%"></u><i style="left:'+X(v)+'%"></i></div><small>Ta normale : '+q(b.m-b.sd)+'-'+q(b.m+b.sd)+u+'. '+hint+'</small></div>'};
  $('feuM').innerHTML=row('HRV',S.lh&&S.lh.hrv,' ms',S.h,1,'Plus haut = mieux récupéré.')+row('FC repos',S.lr&&S.lr.rhr,'',S.r,-1,'Plus bas = mieux.')+row('Sommeil',S.ls&&S.ls.sleepH,' h',S.s,1,'',1);
@@ -74,9 +76,9 @@ function render(){
   // readiness 0-100: HRV and resting HR vs own normal, plus sleep; our formula, not Garmin's
   const cl=x=>Math.max(-2,Math.min(2,x)),zh=cl((S.lh.hrv-S.h.m)/S.h.sd),zr=cl((S.lr.rhr-S.r.m)/S.r.sd),zs=S.ls?cl((S.ls.sleepH-S.s.m)/S.s.sd):0;
   const sc=Math.max(0,Math.min(100,Math.round(60+12*zh-8*zr+5*Math.min(zs,1))));S.score=sc;
-  st=sc>=70?['ok','Feu vert','Bien récupéré']:sc>=50?['warn','Orange','Récup moyenne']:['bad','Rouge','Mal récupéré'];
-  st[2]+=' : HRV '+(zh>=0?'au-dessus':'sous')+' de ta normale, '+(S.ls?String(S.ls.sleepH).replace('.',',')+' h de sommeil':'sommeil inconnu')+', FC repos '+(zr<=0?'basse':'haute')+'.';
-  $('feu').className='feu '+st[0];$('readyT').textContent=st[1];$('readyD').textContent=st[2];$('feu').onclick=()=>openFeu(st);
+  st=sc>=70?['ok','Bonne','Fais la séance comme prévue']:sc>=50?['warn','Moyenne','Séance OK, sans forcer']:['bad','Faible','Footing très facile ou repos'];
+  st[2]+='. HRV '+(zh>=0?'au-dessus':'sous')+' de ta normale, '+(S.ls?String(S.ls.sleepH).replace('.',',')+' h de sommeil':'sommeil inconnu')+', FC repos '+(zr<=0?'basse':'haute')+'.';
+  $('readyT').textContent=st[1].toLowerCase();$('seg5').innerHTML='<i></i>'.repeat(5).replace(/<i>/g,(m,o)=>m);[...$('seg5').children].forEach((x,k)=>x.className=k<Math.max(1,Math.min(5,Math.round(sc/20)))?'on':'');$('readyD').textContent=st[2];$('feu').onclick=()=>openFeu(st);
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{show('form');const c=$(b.dataset.go);if(c){const g=Object.keys(FSUB).find(k=>FSUB[k].includes(c.id));if(g)formSub(g);setTimeout(()=>c.scrollIntoView({block:'start'}),50)}});
  }
  $('pulled').textContent='Mis à jour '+new Date(D.pulled).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+' · Garmin via intervals.icu';
@@ -507,7 +509,7 @@ function renderReels(){
   const t=document.createElement('div');const b=document.createElement('b');b.textContent=r.n;const m=document.createElement('span');m.className='src';m.textContent=r.c+(r.last?' · fait le '+fr(r.last):'');t.append(b,m);
   const row=document.createElement('div');row.className='rrow';const btn=(l,fn,cls)=>{const x=document.createElement('button');x.type='button';x.textContent=l;x.className='rb'+(cls?' '+cls:'');x.onclick=fn;row.append(x);return x};
   const a=document.createElement('a');a.href=r.u;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Ouvrir';a.className='rb';row.append(a);
-  btn('Modifier',()=>{rEdit=r.id;$('rUrl').value=r.u;$('rName').value=r.n;$('rCat').value=r.c;$('rSubmit').textContent='Enregistrer les modifications';$('rCancel').hidden=false;$('rAdd').scrollIntoView({block:'center'})});
+  btn('Modifier',()=>{rEdit=r.id;$('rUrl').value=r.u;$('rName').value=r.n;$('rCat').value=r.c;$('rSubmit').textContent='Enregistrer les modifications';$('rCancel').hidden=false;$('rAddBox').open=true;$('rAdd').scrollIntoView({block:'center'})});
   btn('✕',()=>{if(rEdit===r.id)endEdit();reels=reels.filter(y=>y!==r);put(KR,reels);renderReels()},'x').setAttribute('aria-label','Supprimer '+r.n);
   t.append(row);d.append(th,t);L.append(d)})
 }

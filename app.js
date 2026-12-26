@@ -78,7 +78,7 @@ function render(){
   const sc=Math.max(0,Math.min(100,Math.round(60+12*zh-8*zr+5*Math.min(zs,1))));S.score=sc;
   st=sc>=70?['ok','Bonne','Fais la séance comme prévue']:sc>=50?['warn','Moyenne','Séance OK, sans forcer']:['bad','Faible','Footing très facile ou repos'];
   st[2]+='. HRV '+(zh>=0?'au-dessus':'sous')+' de ta normale, '+(S.ls?String(S.ls.sleepH).replace('.',',')+' h de sommeil':'sommeil inconnu')+', FC repos '+(zr<=0?'basse':'haute')+'.';
-  $('readyT').textContent=st[1].toLowerCase();$('seg5').innerHTML='<i></i>'.repeat(5).replace(/<i>/g,(m,o)=>m);[...$('seg5').children].forEach((x,k)=>x.className=k<Math.max(1,Math.min(5,Math.round(sc/20)))?'on':'');$('readyD').textContent=st[2];$('feu').onclick=()=>openFeu(st);
+  $('readyT').textContent=st[1].toLowerCase();$('feu').dataset.l=st[0];$('seg5').innerHTML='<i></i>'.repeat(5).replace(/<i>/g,(m,o)=>m);[...$('seg5').children].forEach((x,k)=>x.className=k<Math.max(1,Math.min(5,Math.round(sc/20)))?'on':'');$('readyD').textContent=st[2];$('feu').onclick=()=>openFeu(st);
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{show('form');const c=$(b.dataset.go);if(c){const g=Object.keys(FSUB).find(k=>FSUB[k].includes(c.id));if(g)formSub(g);setTimeout(()=>c.scrollIntoView({block:'start'}),50)}});
  }
  $('pulled').textContent='Mis à jour '+new Date(D.pulled).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+' · Garmin via intervals.icu';

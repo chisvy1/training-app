@@ -152,7 +152,7 @@ function renderToday(){
  else if(evs.length)evs.forEach(e=>{const nm=e.name||e.type,pc=tgtPace(nm);body.append(el('h2','st',nm.split(' · ')[0]));if(isPlan(e))body.append(el('p','brief',whyEv(nm)));
   if(isPlan(e)&&!done.length&&cfg)chgE=e;
   const ch=el('div','tg'),m=(e.desc||'').match(/(\d+ × \d+ (?:m|km|min)) à (\d:\d\d\/km)/),r=(e.desc||'').match(/récup ([^\n,]+?)(?: en trottinant| en marchant)?(?:\n|$)/),hb=(e.desc||'').match(/(\d{3}-\d{3}) bpm/),z=zones();
-  const hr=hb?hb[1]+' bpm':z?(/VMA|Activation/.test(e.name)?'FC '+(z.sv2+5)+'+':/Seuil/.test(e.name)?'FC '+(z.sv2-5)+'-'+(z.sv2+2):/Footing|Sortie|SL/.test(e.name)?'FC < '+z.sv1:''):'';if(pc){const x=el('span');x.append(el('b','',pc),' /km');ch.append(x)}if(hr)ch.append(el('span','',hr));const sk=steps(e.desc||'').km;if(sk>1)ch.append(el('span','','≈ '+Math.round(sk)+' km'));else if(e.min)ch.append(el('span','','≈ '+e.min+' min'));
+  const hr=hb?hb[1]+' bpm':z?(/VMA|Activation/.test(e.name)?'FC '+(z.sv2+5)+'+':/Seuil/.test(e.name)?'FC '+(z.sv2-5)+'-'+(z.sv2+2):/Footing|Sortie|SL/.test(e.name)?'FC < '+z.sv1:''):'';if(pc){const x=el('span');x.append(el('b','',pc),' /km');ch.append(x)}if(hr){const x=el('span'),hv=hr.replace(/^FC /,'').replace(/ bpm$/,'');x.append(el('b','',hv),' FC');ch.append(x)}const sk=steps(e.desc||'').km;if(sk>1){const x=el('span');x.append(el('b','',String(Math.round(sk))),' km env.');ch.append(x)}else if(e.min){const x=el('span');x.append(el('b','',String(e.min)),' min');ch.append(x)}
   if(ch.childNodes.length)body.append(ch);
   body.append(guide(e.desc||'',e.name))});
  else{const nx=allEvs().filter(e=>e.cat!=='NOTE'&&e.d.slice(0,10)>todayISO).sort((a,b)=>a.d<b.d?-1:1)[0];

@@ -198,7 +198,6 @@ button.link{background:none;min-height:32px;padding:0;color:var(--accd);font-siz
 
 <section class="view" id="v-set">
   <h1>Réglages</h1>
-  <div class="card"><h3>Apparence</h3><div class="seg" id="themeSeg" style="grid-template-columns:repeat(3,1fr);margin-top:10px"><button type="button" data-t="montre">Montre</button><button type="button" data-t="aurore">Aurore</button><button type="button" data-t="pastel">Pastel</button></div></div>
   <div class="card" id="f-shoes"><h3>Chaussures</h3><div id="shoeList"></div>
    <form id="shoeAdd" class="shoeadd"><b>Nouvelle paire</b><input id="shN" placeholder="Nom (ex. Salomon Genesis 2)" required autocomplete="off"><div class="row2"><select id="shT" aria-label="Type"><option value="Run">Route</option><option value="TrailRun">Trail</option></select><input id="shKm" type="number" inputmode="numeric" min="0" placeholder="Km faits" aria-label="Km déjà faits"><input id="shMax" type="number" inputmode="numeric" min="100" placeholder="Repère km" aria-label="Repère d'usure en km"></div><button type="submit">Ajouter</button></form>
    <p class="src" style="margin:8px 0 0">Automatique : chaque sortie route va sur ta paire route active, chaque sortie trail sur ta paire trail active. Une nouvelle paire remplace l'ancienne du même type, qui reste visible en « Retirée ». Repères d'usure : haut de fourchette des tests (Evo SL 800 km, Genesis 700 km).</p></div>
@@ -376,22 +375,6 @@ html[data-theme=montre] button.main,html[data-theme=montre] .main{background:#36
 html[data-theme=montre] .hero .hbtns button{background:#1c1c1c!important;color:#36d1ff!important}
 html[data-theme=montre] nav.tabs{background:#000!important;border-top:1px solid #1d1d1d!important;backdrop-filter:none!important}html[data-theme=montre] nav.tabs button{color:#777!important}html[data-theme=montre] nav.tabs button.on,html[data-theme=montre] nav.tabs button[aria-current=page]{color:#36d1ff!important}
 html[data-theme=montre] dialog{background:#111!important;color:#fff}html[data-theme=montre] input,html[data-theme=montre] select,html[data-theme=montre] textarea{background:#1c1c1c!important;color:#fff!important;border-color:#262626!important}
-
-/* --- Aurore: gradient sky + frosted glass, rounded type --- */
-html[data-theme=aurore]{--bg:transparent;--card:rgba(255,255,255,.5);--ink:#1b1d3a;--mute:#5b5e80;--line:rgba(255,255,255,.75);--fill:rgba(255,255,255,.55);--acc:#1b1d3a;--accd:#3b3fb0;--accink:#fff;--run:#7fa8ff;--iv:#ff9bb8;--ivd:#e0507c;--trail:#56c9a0;--gym:#b18cff;--okd:#1f9d6b;--warnd:#c47c00;--badd:#d23a5a;--rd:NU,sans-serif;--t-easy:rgba(255,255,255,.55);--t-hard:rgba(255,226,236,.7);--t-rest:rgba(255,255,255,.4);--t-done:rgba(222,255,240,.65)}
-html[data-theme=aurore] body{font-family:NU,system-ui,sans-serif!important;background:linear-gradient(160deg,#b8f0e0 0%,#c9d6ff 45%,#f3c9ff 100%) fixed!important;min-height:100vh}
-@media (prefers-color-scheme:dark){html[data-theme=aurore]{--card:rgba(30,30,60,.45);--ink:#eef0ff;--mute:#a9acd6;--line:rgba(255,255,255,.15);--fill:rgba(255,255,255,.1);--acc:#eef0ff;--accd:#9fa6ff;--accink:#1b1d3a;--t-easy:rgba(40,50,100,.5);--t-hard:rgba(100,40,70,.5);--t-rest:rgba(40,40,70,.45);--t-done:rgba(30,80,60,.5)}html[data-theme=aurore] body{background:linear-gradient(160deg,#0f2b2a 0%,#1b2147 50%,#3a1840 100%) fixed!important}}
-html[data-theme=aurore] :is(h1,h2,h3,.est .v,.tg b,.wv,.wrap .wk b,#weekT){font-family:NU,sans-serif!important;font-weight:900!important}
-html[data-theme=aurore] .card,html[data-theme=aurore] #wkList{background:var(--card)!important;border:1px solid var(--line)!important;border-radius:28px!important;-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);box-shadow:0 8px 30px rgba(60,60,120,.12)!important}
-html[data-theme=aurore] .card.hero{background:var(--t-easy)!important}html[data-theme=aurore] .card.hero[data-s=hard]{background:var(--t-hard)!important}html[data-theme=aurore] .card.hero[data-s=done]{background:var(--t-done)!important}html[data-theme=aurore] .card.hero[data-s=rest]{background:var(--t-rest)!important}
-html[data-theme=aurore] #goals .est{background:var(--card)!important;border:1px solid var(--line)!important;border-radius:24px!important;backdrop-filter:blur(18px)}
-html[data-theme=aurore] .d-goals{background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important}
-html[data-theme=aurore] .wb{border-radius:12px!important}html[data-theme=aurore] .wd.today .wdl{background:var(--ink);color:#fff}
-html[data-theme=aurore] .hero .hbtns button{background:rgba(255,255,255,.55)!important}html[data-theme=aurore] button.main,html[data-theme=aurore] .main{background:var(--acc)!important;color:var(--accink)!important;border-radius:16px!important}
-html[data-theme=aurore] nav.tabs{left:16px!important;right:16px!important;bottom:calc(12px + env(safe-area-inset-bottom))!important;border-radius:30px!important;background:rgba(255,255,255,.55)!important;border:1px solid rgba(255,255,255,.8)!important;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:0 8px 30px rgba(60,60,120,.18)}
-html[data-theme=aurore] .wl{background:transparent!important}html[data-theme=aurore] dialog{background:rgba(255,255,255,.85)!important;-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
-@media (prefers-color-scheme:dark){html[data-theme=aurore] nav.tabs{background:rgba(30,30,60,.6)!important;border-color:rgba(255,255,255,.15)!important}html[data-theme=aurore] dialog{background:rgba(25,25,50,.85)!important}}
-html[data-theme=aurore] .hero .hbtns button{color:var(--accd)!important}html[data-theme=aurore] .view{padding-bottom:96px}
 
 /* Montre: Archivo for titles & numbers instead of the condensed face */
 @font-face{font-family:AV;src:url(fonts/archivo-latin-500-normal.woff2) format('woff2');font-weight:500;font-display:swap}

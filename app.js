@@ -134,7 +134,7 @@ function renderWrap(){const wd=new Date(todayISO+'T12:00').getDay(),box=$('wrap'
 let dialRec=null,dialWk=[0,0];
 function applyTheme(t){document.documentElement.dataset.theme=t;put('theme',t);document.querySelectorAll('#themeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));
  document.querySelectorAll('meta[name=theme-color]').forEach(m=>m.content=t==='montre'?'#000000':t==='aurore'?'#c9d6ff':m.media.includes('dark')?'#14131a':'#f6f4fa')}
-document.querySelectorAll('#themeSeg button').forEach(b=>b.onclick=()=>applyTheme(b.dataset.t));applyTheme(get('theme')||'montre');
+applyTheme('montre'); // single design now
 // watch-face dial (Montre theme): outer ring = recovery, inner ring = week km done / planned
 function renderDial(){const h=document.querySelector('#planBody h2');$('dT').textContent=h?h.firstChild.textContent.trim():'Repos';$('dS').textContent=dialRec!=null?'Récup '+Math.round(dialRec)+' %':'';
  $('dRec').style.strokeDashoffset=867*(1-Math.max(0,Math.min(1,(dialRec||0)/100)));$('dWk').style.strokeDashoffset=741*(1-(dialWk[1]?Math.min(1,dialWk[0]/dialWk[1]):0));

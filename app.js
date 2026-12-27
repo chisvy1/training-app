@@ -76,13 +76,14 @@ function render(){
   // readiness 0-100: HRV and resting HR vs own normal, plus sleep; our formula, not Garmin's
   const cl=x=>Math.max(-2,Math.min(2,x)),zh=cl((S.lh.hrv-S.h.m)/S.h.sd),zr=cl((S.lr.rhr-S.r.m)/S.r.sd),zs=S.ls?cl((S.ls.sleepH-S.s.m)/S.s.sd):0;
   const sc=Math.max(0,Math.min(100,Math.round(60+12*zh-8*zr+5*Math.min(zs,1))));S.score=sc;
+  dialRec=sc;
   st=sc>=70?['ok','Bonne','Fais la séance comme prévue']:sc>=50?['warn','Moyenne','Séance OK, sans forcer']:['bad','Faible','Footing très facile ou repos'];
   st[2]+='. HRV '+(zh>=0?'au-dessus':'sous')+' de ta normale, '+(S.ls?String(S.ls.sleepH).replace('.',',')+' h de sommeil':'sommeil inconnu')+', FC repos '+(zr<=0?'basse':'haute')+'.';
   $('readyT').textContent=st[1].toLowerCase();$('feu').dataset.l=st[0];$('seg5').innerHTML='<i></i>'.repeat(5).replace(/<i>/g,(m,o)=>m);[...$('seg5').children].forEach((x,k)=>x.className=k<Math.max(1,Math.min(5,Math.round(sc/20)))?'on':'');$('readyD').textContent=st[2];$('feu').onclick=()=>openFeu(st);
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{show('form');const c=$(b.dataset.go);if(c){const g=Object.keys(FSUB).find(k=>FSUB[k].includes(c.id));if(g)formSub(g);setTimeout(()=>c.scrollIntoView({block:'start'}),50)}});
  }
  $('pulled').textContent='Mis à jour '+new Date(D.pulled).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+' · Garmin via intervals.icu';
- renderToday();renderWrap();renderGoals();renderRenfo();renderShoes();renderZones();if($('v-cal').classList.contains('on'))renderCal();if($('v-form').classList.contains('on'))drawCharts();
+ renderToday();renderDial();renderWrap();renderGoals();renderRenfo();renderShoes();renderZones();if($('v-cal').classList.contains('on'))renderCal();if($('v-form').classList.contains('on'))drawCharts();
 }
 // short label of a planned session for the week strip: VMA, 4×4, Test, 3×2k, 12k, 40'
 const shortEv=e=>{const n=e.name||'',k=n.match(/(\d+) × (\d+) km/),l=n.match(/(\d+) km/);const r=n.match(/\d+ × (\d+) m\b/);return /^Footing/.test(n)&&e.min?e.min+"'":/Pyramide/.test(n)?'Pyra':r?r[1]:/VMA/.test(n)?'VMA':/4×4/.test(n)?'4×4':/TEST/i.test(n)?'Test':k?k[1]+'×'+k[2]+'k':/longue/i.test(n)&&l?l[1]+'k':e.min?e.min+"'":'•'};
@@ -129,6 +130,15 @@ function renderWrap(){const wd=new Date(todayISO+'T12:00').getDay(),box=$('wrap'
   '<dl><div><dt>Sorties</dt><dd>'+R.length+'</dd></div><div><dt>Plus longue</dt><dd>'+f(lg)+' km</dd></div><div><dt>D+</dt><dd>'+Math.round(dp)+' m</dd></div></dl>'+
   '<p>'+(miss&&wd===1?miss+' séance'+(miss>1?'s':'')+' du plan pas faite'+(miss>1?'s':'')+' : pas grave, on ne rattrape pas. ':'')+(hard?hard+' séance'+(hard>1?'s':'')+' de fractionné. ':'Pas de fractionné cette semaine. ')+(pk&&km>pk*1.15?'Gros volume en plus : surveille la fatigue.':'')+'</p>';
  box.hidden=false}
+// theme: montre (default) / aurore / pastel
+let dialRec=null,dialWk=[0,0];
+function applyTheme(t){document.documentElement.dataset.theme=t;put('theme',t);document.querySelectorAll('#themeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));
+ document.querySelectorAll('meta[name=theme-color]').forEach(m=>m.content=t==='montre'?'#000000':t==='aurore'?'#c9d6ff':m.media.includes('dark')?'#14131a':'#f6f4fa')}
+document.querySelectorAll('#themeSeg button').forEach(b=>b.onclick=()=>applyTheme(b.dataset.t));applyTheme(get('theme')||'montre');
+// watch-face dial (Montre theme): outer ring = recovery, inner ring = week km done / planned
+function renderDial(){const h=document.querySelector('#planBody h2');$('dT').textContent=h?h.firstChild.textContent.trim():'Repos';$('dS').textContent=dialRec!=null?'Récup '+Math.round(dialRec)+' %':'';
+ $('dRec').style.strokeDashoffset=867*(1-Math.max(0,Math.min(1,(dialRec||0)/100)));$('dWk').style.strokeDashoffset=741*(1-(dialWk[1]?Math.min(1,dialWk[0]/dialWk[1]):0));
+ $('dRec').style.stroke='var(--'+(dialRec>=70?'okd':dialRec>=50?'warnd':'badd')+')'}
 function renderToday(){
  const evs=allEvs().filter(e=>e.d.slice(0,10)===todayISO&&e.cat!=='NOTE'),done=allActs().filter(a=>a.d.slice(0,10)===todayISO);
  const body=$('planBody');body.innerHTML='';
@@ -171,7 +181,7 @@ function renderToday(){
   bars.push({l,k,hard,v,gym,today:iso===todayISO,txt:dk?String(Math.round(dk)):k==='plan'?shortEv(ev):''})});
  const mx=Math.max(8,...bars.map(b=>b.v));
  $('week').innerHTML=bars.map(b=>'<div class="wd'+(b.today?' today':'')+'"><span class="wv">'+esc(b.txt)+'</span><i class="wb '+b.k+(b.k==='plan'&&b.hard?' hard':'')+'" style="height:'+(b.v?Math.max(10,Math.round(b.v/mx*64)):4)+'px"></i>'+(b.gym?'<i class="wg"></i>':'')+'<span class="wdl">'+b.l+'</span></div>').join('');
- const wa=acts.filter(a=>RUNT(a.type)&&monday(a.d)===m),km=wa.reduce((s,a)=>s+a.km,0);
+ const wa=acts.filter(a=>RUNT(a.type)&&monday(a.d)===m),km=wa.reduce((s,a)=>s+a.km,0);dialWk=[km,km+bars.filter(b=>b.k==='plan').reduce((p,b)=>p+b.v,0)];
  // done + still to come (later days, or today if nothing run yet): a moved or skipped session can't make the count lie
  const ranToday=wa.some(x=>x.d.slice(0,10)===todayISO),left=pl.filter(e=>monday(e.d)===m&&(e.d.slice(0,10)>todayISO||e.d.slice(0,10)===todayISO&&!ranToday)).length;
  $('wkKm').textContent=wa.length+' faite'+(wa.length>1?'s':'')+(left?' · '+left+' à venir':'')+' · '+String(r1(km)).replace('.',',')+' km';

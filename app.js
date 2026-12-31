@@ -72,7 +72,11 @@ function render(){
  const W=D.wellness;const last=k=>{for(let i=W.length-1;i>=0;i--)if(W[i][k]!=null)return W[i];return null};
  S={h:stats(W,'hrv'),r:stats(W,'rhr'),s:stats(W,'sleepH'),lh:last('hrv'),lr:last('rhr'),ls:last('sleepH'),ll:last('ctl')};
  $('date').textContent=today.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
- if(S.lh&&S.lr){
+ // the watch only reaches intervals.icu after it syncs with Garmin Connect (Bluetooth): no night today = pending, not yesterday's score
+ const tw=W.find(x=>x.d===todayISO),wait=!tw||(tw.hrv==null&&tw.sleepH==null);S.wait=wait;
+ if(wait){dialRec=null;$('readyT').textContent='en attente';$('feu').dataset.l='';[...$('seg5').children].forEach(x=>x.className='');
+  $('readyD').textContent='Ta montre n\'a pas encore envoyé ta nuit. Ouvre Garmin Connect avec le Bluetooth activé, puis tire l\'écran vers le bas.';$('feu').onclick=null}
+ else if(S.lh&&S.lr){
   // readiness 0-100: HRV and resting HR vs own normal, plus sleep; our formula, not Garmin's
   const cl=x=>Math.max(-2,Math.min(2,x)),zh=cl((S.lh.hrv-S.h.m)/S.h.sd),zr=cl((S.lr.rhr-S.r.m)/S.r.sd),zs=S.ls?cl((S.ls.sleepH-S.s.m)/S.s.sd):0;
   const sc=Math.max(0,Math.min(100,Math.round(60+12*zh-8*zr+5*Math.min(zs,1))));S.score=sc;
@@ -82,7 +86,7 @@ function render(){
   $('readyT').textContent=st[1].toLowerCase();$('feu').dataset.l=st[0];$('seg5').innerHTML='<i></i>'.repeat(5).replace(/<i>/g,(m,o)=>m);[...$('seg5').children].forEach((x,k)=>x.className=k<Math.max(1,Math.min(5,Math.round(sc/20)))?'on':'');$('readyD').textContent=st[2];$('feu').onclick=()=>openFeu(st);
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{show('form');const c=$(b.dataset.go);if(c){const g=Object.keys(FSUB).find(k=>FSUB[k].includes(c.id));if(g)formSub(g);setTimeout(()=>c.scrollIntoView({block:'start'}),50)}});
  }
- $('pulled').textContent='Mis à jour '+new Date(D.pulled).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+' · Garmin via intervals.icu';
+ $('pulled').textContent='Vérifié à '+new Date(D.pulled).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+(S.wait?' · montre pas encore synchronisée aujourd\'hui':' · montre synchronisée');
  renderToday();renderDial();renderWrap();renderGoals();renderRenfo();renderShoes();renderZones();if($('v-cal').classList.contains('on'))renderCal();if($('v-form').classList.contains('on'))drawCharts();
 }
 // short label of a planned session for the week strip: VMA, 4×4, Test, 3×2k, 12k, 40'
@@ -136,7 +140,7 @@ function applyTheme(t){document.documentElement.dataset.theme=t;put('theme',t);d
  document.querySelectorAll('meta[name=theme-color]').forEach(m=>m.content=t==='montre'?'#0b1220':t==='aurore'?'#c9d6ff':m.media.includes('dark')?'#14131a':'#f6f4fa')}
 applyTheme('montre'); // single design now
 // watch-face dial (Montre theme): outer ring = recovery, inner ring = week km done / planned
-function renderDial(){const h=document.querySelector('#planBody h2');$('dT').textContent=h?h.firstChild.textContent.trim():'Repos';$('dS').textContent=dialRec!=null?'Récup '+Math.round(dialRec)+' %':'';
+function renderDial(){const h=document.querySelector('#planBody h2');$('dT').textContent=h?h.firstChild.textContent.trim():'Repos';$('dS').textContent=dialRec!=null?'Récup '+Math.round(dialRec)+' %':S.wait?'Récup en attente':'';
  $('dRec').style.strokeDashoffset=867*(1-Math.max(0,Math.min(1,(dialRec||0)/100)));$('dWk').style.strokeDashoffset=741*(1-(dialWk[1]?Math.min(1,dialWk[0]/dialWk[1]):0));
  $('dRec').style.stroke='var(--'+(dialRec>=70?'okd':dialRec>=50?'warnd':'badd')+')'}
 function renderToday(){
@@ -152,6 +156,12 @@ function renderToday(){
   yes.onclick=async()=>{yes.disabled=no.disabled=true;m.textContent='Mise à jour…';try{for(const e of extra)await req('/athlete/'+encodeURIComponent(cfg.id)+'/events/'+encodeURIComponent(e.id),cfg,{method:'PUT',body:JSON.stringify({name:'Footing 40 min · 5:30-5:50',description:'40 min en footing Z2 (5:30-5:50/km, FC sous 158)\nÀ la place de : '+e.name+', déjà fait en fractionné le '+fr(todayISO,{weekday:'long',day:'numeric'})+'.',moving_time:2400})});
    asked[todayISO]=1;put('hardAsk',asked);D=await load(cfg);put(KC,D);render()}catch(x){m.textContent=x.message;yes.disabled=no.disabled=false}}}
  const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+ const mis=cfg&&!extra.length?missedHard():null;
+ if(mis){const{e,t}=mis,box=el('div','skipbox'),p=el('p','','Tu as sauté « '+e.name.split(' · ')[0]+' » '+fr(e.d,{weekday:'long'})+'. '+(t?'Je la mets '+fr(t.d,{weekday:'long'})+' à la place de « '+t.name.split(' · ')[0]+' » ?':'Plus de place cette semaine sans enchaîner deux séances dures : on la laisse tomber.'));
+  const row=el('div','skiprow'),m=el('p','msg'),no=el('button','',t?'Laisser tomber':'OK');no.type='button';if(t){const y=el('button','main','Oui, '+fr(t.d,{weekday:'long'}));y.type='button';row.append(y);
+   y.onclick=async()=>{y.disabled=no.disabled=true;m.textContent='Mise à jour…';const a='/athlete/'+encodeURIComponent(cfg.id)+'/events/';
+    try{await req(a+encodeURIComponent(t.id),cfg,{method:'PUT',body:JSON.stringify({name:e.name,description:e.desc||'',moving_time:(e.min||0)*60})});await req(a+encodeURIComponent(e.id),cfg,{method:'DELETE'}).catch(x=>{if(x.status!==404)throw x});D=await load(cfg);put(KC,D);render()}catch(x){m.textContent=x.message;y.disabled=no.disabled=false}}}
+  row.append(no);box.append(p,row,m);body.append(box);no.onclick=()=>{const k=get('misAsk')||{};k[e.id]=1;put('misAsk',k);box.remove()}}
  let chgE=null;const dn=done.filter(a=>RUNT(a.type)&&a.km>0).sort((p,q)=>q.km-p.km)[0];
  body.closest('.hero').dataset.s=dn?'done':evs.some(e=>isHard(e.name))?'hard':evs.length?'easy':'rest';
  // already ran today: show what was done (the plan's name when it matches), not the plan again
@@ -175,7 +185,7 @@ function renderToday(){
   pg.querySelector('i').style.width=(pre?0:Math.min(100,(pp.wk-1)/pp.tot*100+100/pp.tot/2))+'%'}
  // week strip
  const m=monday(todayISO),acts=allActs(),pl=allEvs().filter(e=>e.cat!=='NOTE'),bars=[];
- ['L','M','M','J','V','S','D'].forEach((l,i)=>{const iso=addDays(m,i),da=acts.filter(a=>a.d.slice(0,10)===iso),ev=pl.find(e=>e.d.slice(0,10)===iso),hasPlan=!!ev;
+ ['L','M','M','J','V','S','D'].forEach((l,i)=>{const iso=addDays(m,i),da=acts.filter(a=>a.d.slice(0,10)===iso),ev=iso>=todayISO?pl.find(e=>e.d.slice(0,10)===iso):null,hasPlan=!!ev;
   const k=da.some(a=>kind(a)==='iv')?'iv':da.some(a=>kind(a)==='trail')?'trail':da.some(a=>kind(a)==='run')?'run':hasPlan?'plan':'';
   const hard=ev&&isHard(ev.name),dk=da.filter(a=>RUNT(a.type)).reduce((p,a)=>p+a.km,0),pk=ev&&!dk?steps(ev.desc||'').km:0,v=dk||pk,gym=da.some(a=>kind(a)==='gym');
   bars.push({l,k,hard,v,gym,today:iso===todayISO,txt:dk?String(Math.round(dk)):k==='plan'?shortEv(ev):''})});
@@ -249,6 +259,11 @@ function moveTargets(e,evs){const d0=e.d.slice(0,10),sat=addDays(d0,6-((new Date
  pl=evs.filter(x=>isPlan(x)&&x.id!==e.id),hardOn=d=>pl.some(x=>x.d.slice(0,10)===d&&isHard(x.name));
  const ok=pl.filter(x=>{const d=x.d.slice(0,10),wd=new Date(d+'T12:00').getDay();return d>d0&&d<=sat&&wd!==4&&wd!==0&&!isHard(x.name)&&!/longue/i.test(x.name)&&!hardOn(addDays(d,-1))&&!hardOn(addDays(d,1))}).sort((a,b)=>a.d<b.d?-1:1);
  return ok}
+// hard plan session of this week, in the past, with no run that day and not already answered; target = a free easy day from today on
+function missedHard(){const asked=get('misAsk')||{},A=allActs(),E=allEvs(),ranOn=d=>A.some(a=>RUNT(a.type)&&a.d.slice(0,10)===d),ranToday=ranOn(todayISO);
+ const e=E.filter(x=>isPlan(x)&&isHard(x.name)&&x.d.slice(0,10)<todayISO&&monday(x.d)===monday(todayISO)&&!ranOn(x.d.slice(0,10))&&!asked[x.id]).pop();if(!e)return null;
+ if(A.some(a=>kind(a)==='iv'&&a.d.slice(0,10)>e.d.slice(0,10)))return null; // intervals already run since: the week's hard work is done
+ const ok=moveTargets(e,E).filter(x=>x.d.slice(0,10)>todayISO||x.d.slice(0,10)===todayISO&&!ranToday),t=ok.find(x=>x.d.slice(0,10)>todayISO)||ok[0]||null;return{e,t}}
 const bestTarget=(e,ok)=>ok.find(x=>x.d.slice(0,10)>=addDays(e.d.slice(0,10),2))||ok[0]||null;
 // "Changer" sheet: 1) what you do today, 2) where the hard session goes (or skip)
 // tap outside a sheet (on the dimmed backdrop) closes it
@@ -301,8 +316,8 @@ function renderWeek(){wkStart=wkStart||monday(todayISO);const d0=new Date(wkStar
   da.forEach(a=>{if(RUNT(a.type)){km+=a.km;nd++}dp+=a.dplus||0;const pe=RUNT(a.type)&&de.find(e=>isPlan(e));const r=mk('button');r.type='button';r.onclick=()=>openAct(a);
    const nm=el('div','nm'),ic=el('i');ic.style.background=COL[kind(a)];nm.append(ic,(pe?pe.name.split(' · ')[0]:label(a)));const c=el('div');c.append(nm,el('div','sb',kind(a)==='gym'||kind(a)==='other'?Math.round(a.min)+' min'+(a.note?' · '+a.note:''):String(a.km).replace('.',',')+' km · '+pace(a.min,a.km)+'/km'+(a.hr?' · FC '+a.hr:'')));
    r.append(dt.cloneNode(true),c,el('span','stt ok','✓ Fait'));L.append(r)});
-  de.filter(e=>!(ranR&&isPlan(e))).forEach(e=>{const past=iso<todayISO;if(!past)nl++;const r=mk('details');const sm=el('summary');const nm=el('div','nm'),ic=el('i');ic.style.background=isHard(e.name)?'var(--iv)':'var(--run)';nm.append(ic,(e.name||'').split(' · ')[0]);
-   const c=el('div');c.append(nm,el('div','sb',(tgtPace(e.name)?tgtPace(e.name)+'/km':'')+(iso===todayISO?' · aujourd\'hui':'')));sm.append(dt.cloneNode(true),c,el('span','stt '+(past?'ko':'pv'),past?'Pas fait':'Prévu'));r.append(sm,guide(e.desc||'',e.name));L.append(r)});
+  de.filter(e=>!(ranR&&isPlan(e))).forEach(e=>{const past=iso<todayISO;if(!past)nl++;const r=mk('details');if(past)r.classList.add('missed');const sm=el('summary');const nm=el('div','nm'),ic=el('i');ic.style.background=isHard(e.name)?'var(--iv)':'var(--run)';nm.append(ic,(e.name||'').split(' · ')[0]);
+   const c=el('div');c.append(nm,el('div','sb',(tgtPace(e.name)?tgtPace(e.name)+'/km':'')+(iso===todayISO?' · aujourd\'hui':'')));sm.append(dt.cloneNode(true),c,el('span','stt '+(past?'ko':'pv'),past?'Sauté':'Prévu'));r.append(sm,guide(e.desc||'',e.name));L.append(r)});
   if(!da.length&&!de.length){const r=mk('div','off');const c=el('div','nm','Repos');r.append(dt,c,el('span'));L.append(r)}}
  $('weekS').textContent=String(r1(km)).replace('.',',')+' km'+(dp?' · '+Math.round(dp)+' m D+':'')+' · '+nd+' faite'+(nd>1?'s':'')+(nl?', '+nl+' à venir':'');
 }

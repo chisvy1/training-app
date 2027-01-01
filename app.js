@@ -90,7 +90,7 @@ function render(){
  renderToday();renderDial();renderWrap();renderGoals();renderRenfo();renderShoes();renderZones();if($('v-cal').classList.contains('on'))renderCal();if($('v-form').classList.contains('on'))drawCharts();
 }
 // short label of a planned session for the week strip: VMA, 4×4, Test, 3×2k, 12k, 40'
-const shortEv=e=>{const n=e.name||'',k=n.match(/(\d+) × (\d+) km/),l=n.match(/(\d+) km/);const r=n.match(/\d+ × (\d+) m\b/);return /^Footing/.test(n)&&e.min?e.min+"'":/Pyramide/.test(n)?'Pyra':r?r[1]:/VMA/.test(n)?'VMA':/4×4/.test(n)?'4×4':/TEST/i.test(n)?'Test':k?k[1]+'×'+k[2]+'k':/longue/i.test(n)&&l?l[1]+'k':e.min?e.min+"'":'•'};
+const shortEv=e=>{const n=e.name||'',k=n.match(/(\d+) × (\d+) km/),l=n.match(/(\d+) km/);const r=n.match(/\d+ × (\d+) m\b/);return /^Footing/.test(n)&&e.min?e.min+"'":/Pyramide/.test(n)?'Pyra':/30\/30/.test(n)?'30/30':/^\d+ × \d+ min/.test(n)?n.replace(/^(\d+) × (\d+) min.*/,"$1×$2'"):r?r[1]:/VMA/.test(n)?'VMA':/4×4/.test(n)?'4×4':/TEST/i.test(n)?'Test':k?k[1]+'×'+k[2]+'k':/longue/i.test(n)&&l?l[1]+'k':e.min?e.min+"'":'•'};
 // score counts up once per page load (render runs again when fresh data arrives)
 let counted=false;function countUp(el,v){if(counted||matchMedia('(prefers-reduced-motion: reduce)').matches){el.textContent=v;return}counted=true;const t0=performance.now();
  const f=t=>{const p=Math.min(1,(t-t0)/900);el.textContent=Math.round(v*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
@@ -118,7 +118,7 @@ function guide(desc,name){const {S,notes}=steps(desc),wrap=document.createElemen
  const det=document.createElement('details');det.className='gdet2';const sm=document.createElement('summary');sm.textContent='Voir la séance';det.append(sm,fr,ol);notes.forEach(n=>{const p=document.createElement('p');p.className='gnote';p.textContent=n;det.append(p)});
  wrap.append(det);return wrap}
 // why this session (the "brief"), by type
-const whyEv=n=>{n=n||'';return /4×4/.test(n)?'Développe ton VO2 max : 4 blocs durs mais tenables, c\'est la séance reine des Norvégiens.':/TEST/i.test(n)?'Un chrono pour savoir où tu en es et recaler tes allures.':/sub 40|4:00/.test(n)&&isHard(n)?'L\'allure exacte du sub 40 : ton corps apprend à la tenir.':isHard(n)?'Ta vitesse max (VMA) : c\'est elle qui tire ton 10 km vers le bas.':/longue/i.test(n)?'L\'endurance de base, le socle du sub 40 et du Mont-Blanc. Lent, c\'est bien.':/côtes/.test(n)?'Force et foulée, sans fatigue.':/100 m|200 m|1 min/.test(n)?'Footing facile + quelques accélérations pour garder du rythme.':'Récupérer tout en gardant du volume. Facile, vraiment.'};
+const whyEv=n=>{n=n||'';return /seuil/i.test(n)?'Le seuil à la norvégienne : beaucoup de temps d\'effort, au cardio, sans te cramer.':/30\/30/.test(n)?'Courir vite sans s\'épuiser : foulée et vitesse.':/× 3 min/.test(n)?'Du temps près de ta VO2 max : le meilleur levier pour ton 5 et ton 10 km.':/4×4/.test(n)?'Développe ton VO2 max : 4 blocs durs mais tenables, c\'est la séance reine des Norvégiens.':/TEST/i.test(n)?'Un chrono pour savoir où tu en es et recaler tes allures.':/sub 40|4:00/.test(n)&&isHard(n)?'L\'allure exacte du sub 40 : ton corps apprend à la tenir.':isHard(n)?'Ta vitesse max (VMA) : c\'est elle qui tire ton 10 km vers le bas.':/longue/i.test(n)?'L\'endurance de base, le socle du sub 40 et du Mont-Blanc. Lent, c\'est bien.':/côtes/.test(n)?'Force et foulée, sans fatigue.':/100 m|200 m|1 min/.test(n)?'Footing facile + quelques accélérations pour garder du rythme.':'Récupérer tout en gardant du volume. Facile, vraiment.'};
 // after the run (the "debrief"): did it match the plan? intervals → rep pace vs target, easy runs → HR vs SV1
 function debrief(a,pe,z){const tp=pe&&(tgtPace(pe.name).match(/\d:\d\d/)||[])[0],sec=x=>+x.split(':')[0]*60+ +x.split(':')[1];
  if(pe&&isHard(pe.name)&&tp&&a.reps&&a.reps.length){const T=sec(tp),W=a.reps.filter(r=>r.m>=150&&r.t/r.m*1000<T+25);if(W.length){const p=W.reduce((s,r)=>s+r.t/r.m*1000,0)/W.length,d=Math.round(p-T);
@@ -252,7 +252,7 @@ const zonesText=()=>{const z=zones();return z?'VMA estimée '+z.vma.toFixed(1)+'
 // target pace shown for a session: the name's '· m:ss' part; footings with strides show the footing pace, not the strides'
 const tgtPace=n=>/^Footing \+ \d+ × 100/.test(n||'')?'5:30-5:50':((n||'').split(' · ')[1]||'').replace(/^(vise|fin à) /,'');
 const isPlan=e=>(e.ext||'').startsWith('plan-');
-const isHard=n=>!/^Footing/.test(n||'')&&/VMA|4×4|TEST|Pyramide|× \d+ m\b|× \d+ km/i.test(n||'');
+const isHard=n=>!/^Footing/.test(n||'')&&/VMA|4×4|TEST|Pyramide|× \d+ m\b|× \d+ km|× \d+ min|30\/30/i.test(n||'');
 // where a skipped hard session goes: a later day this week (Mon-Sat, never Thu/Sun) holding an easy plan session (never the long run),
 // with no hard session the day before or after; 2+ days later preferred so the body recovers. null = skip it this week
 function moveTargets(e,evs){const d0=e.d.slice(0,10),sat=addDays(d0,6-((new Date(d0+'T12:00').getDay()+6)%7)),

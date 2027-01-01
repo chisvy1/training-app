@@ -374,8 +374,9 @@ const rePace=(l,k)=>/4:00\/km/.test(l)?l:l.replace(/(\d):(\d\d)(?=(?:-\d:\d\d)?\
 async function syncPlan(btn){const msg=$('syncMsg');if(!cfg){msg.textContent='Connecte intervals.icu d\'abord.';return}
  if(btn.dataset.ok!=='1'){btn.dataset.ok='1';btn.textContent='Confirmer : remplacer le plan dans intervals.icu';return}
  btn.disabled=true;msg.textContent='Mise à jour…';const a='/athlete/'+encodeURIComponent(cfg.id);
- try{const plan=await (await fetch('plan.json',{cache:'no-cache'})).json(),keep=new Set(plan.map(e=>e.external_id));
-  const old=(await req(a+'/events?oldest=2026-12-01&newest=2027-12-31',cfg)).filter(e=>(e.external_id||'').startsWith('plan-')&&!keep.has(e.external_id));
+ // only today onwards: past sessions (done or skipped) stay as they are
+ try{const plan=(await (await fetch('plan.json',{cache:'no-cache'})).json()).filter(e=>e.start_date_local.slice(0,10)>=todayISO),keep=new Set(plan.map(e=>e.external_id));
+  const old=(await req(a+'/events?oldest='+todayISO+'&newest=2027-12-31',cfg)).filter(e=>(e.external_id||'').startsWith('plan-')&&!keep.has(e.external_id));
   for(const e of old)await req(a+'/events/'+encodeURIComponent(e.id),cfg,{method:'DELETE'}).catch(x=>{if(x.status!==404)throw x});
   const n=(await req(a+'/events/bulk?upsert=true',cfg,{method:'POST',body:JSON.stringify(plan)})).length;
   msg.textContent=n+' séances dans ton calendrier'+(old.length?', '+old.length+' anciennes retirées':'')+'.';D=await load(cfg);put(KC,D);render()}

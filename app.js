@@ -572,6 +572,8 @@ $('wipe').onclick=()=>{[KS,KC,'icu-cache','icu-cfg'].forEach(k=>{try{localStorag
 
 // ---------- boot: cached data first, then live ----------
 (async()=>{
+ // ask the browser not to evict the key (iOS can clear a site's storage after days without use unless it is persistent)
+ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  D=get(KC);if(D)render();
  if(!cfg){$('readyT').textContent='Non connecté';show('set');return}
  $('aid').value=cfg.id;$('setupMsg').textContent='Connecté ('+cfg.id+'). Ta clé reste sur ce téléphone.';$('cfg').hidden=true;$('editCfg').hidden=false;
